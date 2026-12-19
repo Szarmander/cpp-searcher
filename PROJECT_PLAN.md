@@ -98,6 +98,15 @@ Dodatkowe akcje: `{"action": "status"}` oraz `{"action": "index", "paths": [...]
 
 ## 4. Podział pracy w zespole (3 osoby)
 
-- **Osoba 1 — C++ Indeksowanie i I/O:** `ThreadSafeQueue<T>`, pula wątków, `IFileParser` (`TextFileParser`, `CsvFileParser`), zapis/odczyt `index.dat`, testy GoogleTest.
-- **Osoba 2 — C++ Wyszukiwanie i Serwer TCP:** `SearchEngineApp`, `ISearchStrategy` (`Path`, `Content`, `Regex`, `Both`), sortowanie i snippety, wieloplatformowy `TcpServer` (JSON), testy GoogleTest.
-- **Osoba 3 — Java Frontend (Swing) i Klient TCP:** Okno Swing + debouncing, `TcpClient`, `ServerResponse<T>`, `SwingWorker`, polimorficzne karty wyników, `ConfigManager`, testy JUnit 5.
+- **Osoba 1 — C++ Rdzeń, Algorytmy, Wielowątkowość i Sieć:**
+  - Pakiet startowy: `Types.hpp`, `IFileParser`, `TextFileParser`, `ISearchStrategy`, `PathSearchStrategy` (gotowe wzory dla zespołu),
+  - `SearchEngineApp`, `ContentSearchStrategy` (`std::sort` + `std::set_intersection`), tryb `BOTH` (`std::set_union`),
+  - `ThreadSafeQueue<T>`, pula wątków (`std::thread`, `std::mutex`), skanowanie katalogów (`std::filesystem`),
+  - Wieloplatformowy `TcpServer` (POSIX + Winsock `#ifdef _WIN32`) z `nlohmann/json` oraz wsparcie dla Javy.
+- **Osoba 2 — C++ Moduły użytkowe i całe testowanie (GoogleTest):**
+  - `CsvFileParser` (na wzór `TextFileParser`), fabryka parserów (`std::unique_ptr<IFileParser>`) oraz filtrowanie *stop-words*,
+  - `RegexSearchStrategy` (na wzór `PathSearchStrategy`, z `<regex>` i `try/catch`),
+  - `SnippetGenerator` (wyciąganie nr linii i fragmentu tekstu przez `<fstream>`) oraz zapis/odczyt indeksu `index.dat`,
+  - Wszystkie testy jednostkowe C++ w GoogleTest (dla modułów własnych oraz rdzenia: `ContentSearchStrategy`, `ThreadSafeQueue<T>`, `SearchEngineApp`).
+- **Osoba 3 — Java Frontend (Swing) i Klient TCP:**
+  - Okno Swing + debouncing (`javax.swing.Timer`), `TcpClient` (`AutoCloseable`), `ServerResponse<T>`, `SwingWorker`, polimorficzne karty wyników, `ConfigManager`, testy JUnit 5.

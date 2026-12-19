@@ -56,39 +56,43 @@ add_subdirectory("${GTEST_SRC_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/googletes
 
 find_package(Threads REQUIRED)
 
-# Main executable (dodawajcie tutaj kolejne pliki .cpp w miarę rozwoju projektu)
-add_executable(searcher_server
-    src/main.cpp
+# Biblioteka z logiką silnika (dodawajcie tu nowe pliki .cpp — automatycznie trafią do aplikacji i testów)
+add_library(searcher_core STATIC
+    src/parsers/TextFileParser.cpp
+    src/strategies/PathSearchStrategy.cpp
 )
 
-target_include_directories(searcher_server PRIVATE
+target_include_directories(searcher_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_link_libraries(searcher_server PRIVATE
+target_link_libraries(searcher_core PUBLIC
     nlohmann_json::nlohmann_json
     Threads::Threads
 )
 
 if(WIN32)
-    target_link_libraries(searcher_server PRIVATE ws2_32)
-    target_compile_definitions(searcher_server PRIVATE
+    target_link_libraries(searcher_core PUBLIC ws2_32)
+    target_compile_definitions(searcher_core PUBLIC
         _WIN32_WINNT=0x0A00
         WIN32_LEAN_AND_MEAN
         NOMINMAX
     )
 endif()
 
-# Unit tests
+# Main executable
+add_executable(searcher_server
+    src/main.cpp
+)
+target_link_libraries(searcher_server PRIVATE searcher_core)
+
+# Unit tests (dodawajcie tu kolejne pliki testów .cpp)
 enable_testing()
 add_executable(searcher_tests
     tests/test_smoke.cpp
 )
-target_include_directories(searcher_tests PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
 target_link_libraries(searcher_tests PRIVATE
-    nlohmann_json::nlohmann_json
+    searcher_core
     GTest::gtest_main
 )
 
