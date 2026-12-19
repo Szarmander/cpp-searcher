@@ -27,9 +27,9 @@ Aplikacja działa lokalnie na jednym komputerze w modelu **Klient–Serwer** prz
 
 ```mermaid
 flowchart LR
-    subgraph Java["Frontend (Java Swing)"]
-        UI["Pasek wyszukiwania + filtry"]
-        Debounce["Debouncing (300 ms) + SwingWorker"]
+    subgraph Java["Frontend (JavaFX)"]
+        UI["Pasek wyszukiwania + filtry (FXML/CSS)"]
+        Debounce["Debouncing (300 ms, PauseTransition) + Task"]
         Client["Klient TCP (AutoCloseable)"]
         Render["Polimorficzne karty wynikow"]
     end
@@ -58,7 +58,7 @@ flowchart LR
 ### 3 fazy cyklu życia silnika C++
 1. **Inicjalizacja (Start):** Konstruktor głównej klasy silnika wczytuje gotowy indeks z binarnego pliku `index.dat`.
 2. **Indeksowanie w tle (Wielowątkowo):** Wątek skanujący wrzuca ścieżki do `ThreadSafeQueue<T>`, a pula wątków (`std::thread`) pobiera pliki, dobiera polimorficzny parser (`IFileParser`) i dopisuje słowa do indeksu pod ochroną `std::mutex`. Destruktor zapisuje indeks do `index.dat`.
-3. **Wyszukiwanie na żywo (Live Search):** Java stosuje debouncing (`javax.swing.Timer`, `300 ms`) i wysyła zapytanie JSON w `SwingWorker` bez zamrażania okna.
+3. **Wyszukiwanie na żywo (Live Search):** Java stosuje debouncing (`PauseTransition`, `300 ms`) i wysyła zapytanie JSON asynchronicznie przez `javafx.concurrent.Task` w `ExecutorService` bez zamrażania okna.
 
 ### Kontrakt komunikacyjny (API TCP / JSON — 1 JSON na linię, zakończony `\n`)
 
@@ -92,7 +92,7 @@ Dodatkowe akcje: `{"action": "status"}` oraz `{"action": "index", "paths": [...]
 
 - **Ogólne (74 pkt):** Prezentacja i działający program (20), Obrona (24), Styl kodu (5), Podział na pliki (5), Git (10), UML (10).
 - **C++ (35 pkt):** `std::unique_ptr` (2), `SearchEngineApp` (2), Konstruktor (1), Destruktor (1), Hermetyzacja (1), Dziedziczenie (2), Virtual (1), Polimorfizm `IFileParser` + `ISearchStrategy` (10), `SearchResult::operator<` (1), `enum class` (1), `<fstream>` (1), STL Algorithms (1), Error handling (2), `ThreadSafeQueue<T>` (3), GoogleTest (3), `std::thread` + `std::mutex` (3).
-- **Java (31 pkt):** Konstruktor (1), `AutoCloseable` + Shutdown Hook (1), Hermetyzacja (1), Dziedziczenie (2), Interfejs/klasa abstrakcyjna (1), `@Override` (1), Polimorfizm kart wyników (10), `enum SearchMode` (1), Zapis/odczyt `config.properties` (1), `ArrayList` + `HashSet` (1), Error handling `ConnectException` (2), `ServerResponse<T>` (3), JUnit 5 (3), `SwingWorker` (3).
+- **Java (31 pkt):** Konstruktor (1), `AutoCloseable` + Shutdown Hook (1), Hermetyzacja (1), Dziedziczenie (2), Interfejs/klasa abstrakcyjna (1), `@Override` (1), Polimorfizm kart wyników (10), `enum SearchMode` (1), Zapis/odczyt `config.properties` (1), `ArrayList` + `HashSet` (1), Error handling `ConnectException` (2), `ServerResponse<T>` (3), JUnit 5 (3), `javafx.concurrent.Task` + `ExecutorService` (3).
 
 ---
 
@@ -109,4 +109,7 @@ Dodatkowe akcje: `{"action": "status"}` oraz `{"action": "index", "paths": [...]
   - `SnippetGenerator` (wyciąganie nr linii i fragmentu tekstu przez `<fstream>`) oraz zapis/odczyt indeksu `index.dat`,
   - Wszystkie testy jednostkowe C++ w GoogleTest (dla modułów własnych oraz rdzenia: `ContentSearchStrategy`, `ThreadSafeQueue<T>`, `SearchEngineApp`).
 - **Osoba 3 — Java Frontend (Swing) i Klient TCP:**
-  - Okno Swing + debouncing (`javax.swing.Timer`), `TcpClient` (`AutoCloseable`), `ServerResponse<T>`, `SwingWorker`, polimorficzne karty wyników, `ConfigManager`, testy JUnit 5.
+  - **Architektura GUI (JavaFX, FXML + CSS):** główne okno aplikacji (pasek wyszukiwania, przełącznik trybów `enum SearchMode`, wybór katalogów do indeksowania, wskaźnik stanu silnika), debouncing wpisywania (`PauseTransition`, 300 ms) oraz obsługa akcji użytkownika (np. otwieranie znalezionego pliku/lokalizacji w systemie).
+  - **Polimorficzne karty wyników i kolekcje:** hierarchia klas kart wyników (klasa abstrakcyjna/interfejs + podklasy dla dopasowań po ścieżce, zawartości ze snippetem i numerem linii oraz trybu hybrydowego), podświetlanie trafień oraz zarządzanie wynikami i filtrami (`ArrayList`, `HashSet`).
+  - **Komunikacja sieciowa, asynchroniczność i konfiguracja:** `TcpClient` (`AutoCloseable` + Shutdown Hook), generyczny wrapper `ServerResponse<T>` z serializacją JSON (Gson), obsługa błędów połączenia (`ConnectException`, niedostępność silnika), asynchroniczne zapytania w tle (`javafx.concurrent.Task` + `ExecutorService` z anulowaniem nieaktualnych zapytań) oraz `ConfigManager` (zapis/odczyt `config.properties`).
+  - **Testy i integracja (JUnit 5):** testy jednostkowe warstwy klienckiej i logiki (`ConfigManager`, parsowanie `ServerResponse<T>`, obsługa błędów `TcpClient`, filtrowanie wyników) oraz testy integracyjne kontraktu JSON i zachowania aplikacji na Windowsie (wobec macOS u pozostałych członków zespołu).
