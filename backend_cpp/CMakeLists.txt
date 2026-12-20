@@ -60,6 +60,7 @@ find_package(Threads REQUIRED)
 add_library(searcher_core STATIC
     src/parsers/TextFileParser.cpp
     src/strategies/PathSearchStrategy.cpp
+    src/strategies/RegexSearchStrategy.cpp
 )
 
 target_include_directories(searcher_core PUBLIC
@@ -90,6 +91,7 @@ target_link_libraries(searcher_server PRIVATE searcher_core)
 enable_testing()
 add_executable(searcher_tests
     tests/test_smoke.cpp
+    tests/test_regex_strategy.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core
