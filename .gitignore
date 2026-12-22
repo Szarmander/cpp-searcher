@@ -40,3 +40,8 @@ target/
 *.war
 *.log
 config.properties
+*.ipr
+*.iws
+.factorypath
+hs_err_pid*
+replay_pid*
