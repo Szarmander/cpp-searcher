@@ -7,7 +7,7 @@
 
 namespace searcher {
 
-class CsvFileParser : public iFileParser {
+class CsvFileParser : public IFileParser {
 public:
     std::vector<std::string> extractWords(const std::string& filePath) const override;
     static std::vector<std::string> tokenizeText(const std::string& text);
