@@ -1,47 +1,42 @@
-#include "Types.hpp"
-#include "parsers/TextFileParser.hpp"
-#include "strategies/PathSearchStrategy.hpp"
-
+#include "SearchEngineApp.hpp"
 
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <vector>
 
-int main() {
+int main(int argc, char* argv[]) {
+    const std::string targetDir = (argc > 1) ? argv[1] : "..";
+    const std::string sampleQuery = (argc > 2) ? argv[2] : "searcher";
 
-    std::vector<std::string> samplePaths = {
-        "src/main.cpp",
-        "include/strategies/PathSearchStrategy.hpp",
-        "include/strategies/ISearchStrategy.hpp",
-        "src/strategies/PathSearchStrategy.cpp",
-        "README.md"
+    searcher::SearchEngineApp app("");
+    app.indexDirectory(targetDir, 4);
+
+    auto results = app.search(sampleQuery, searcher::SearchMode::BOTH);
+
+    nlohmann::json resultsJson = nlohmann::json::array();
+    for(const auto &r : results) {
+        resultsJson.push_back({{"file", r.filePath},
+                               {"matchType", r.matchedType},
+                               {"score", r.score}});
     };
 
-    searcher::PathSearchStrategy pathStrategy(samplePaths);
-    auto matchedIds = pathStrategy.search("raport");
-
-    nlohmann::json matchedPaths = nlohmann::json::array();
-    for (uint32_t id : matchedIds)
-    {
-        matchedPaths.push_back(samplePaths[id]);
-    }
-
-    nlohmann::json info = {
+    nlohmann::json output = {
         {"app", "Searcher Backend (C++)"},
-        {"engineState", searcher::toString(searcher::EngineStatus::READY)},
-        {"sampleQuery", "raport"},
-        {"pathMatches", matchedPaths},
-        {"sampleTokens", searcher::TextFileParser::tokenizeText("C++, Java & Swing!")}
-    };
+        {"engineState", searcher::toString(app.getStatus())},
+        {"indexedDir", targetDir},
+        {"indexedFiles", app.getIndexedFileCount()},
+        {"query", sampleQuery},
+        {"matchCount", results.size()},
+        {"results", resultsJson}};
 
 #ifdef _WIN32
-    info["platform"] = "Windows";
+    output["platform"] = "Windows";
 #elif defined(__APPLE__)
-    info["platform"] = "macOS";
+    output["platform"] = "macOS";
 #else
-    info["platform"] = "Linux/POSIX";
+    output["platform"] = "Linux/POSIX";
 #endif
 
-    std::cout << info.dump(2) << '\n';
+    std::cout << output.dump(2) << '\n';
     return 0;
 }
