@@ -6,7 +6,7 @@
 #include <vector>
 
 using namespace searcher;
-
+namespace {
 struct Case {std::string pattern; std::vector<uint32_t> expected;};
 
 const std::vector<std::string> samplePaths = {
@@ -51,7 +51,7 @@ const std::vector<Case> cases = {
     {"*abc",                  {}},
     {"a{3,1}",                {}},
 };
-
+}
 TEST(RegexSearchStrategyTest, MatchesBackupWithNumber){
     RegexSearchStrategy strategy(samplePaths);
     auto ids = strategy.search(R"(.*_backup_\d+\.zip)");
