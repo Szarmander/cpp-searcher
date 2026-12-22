@@ -61,6 +61,7 @@ add_library(searcher_core STATIC
     src/parsers/TextFileParser.cpp
     src/strategies/PathSearchStrategy.cpp
     src/strategies/RegexSearchStrategy.cpp
+    src/strategies/ContentSearchStrategy.cpp
 )
 
 target_include_directories(searcher_core PUBLIC
@@ -92,6 +93,7 @@ enable_testing()
 add_executable(searcher_tests
     tests/test_smoke.cpp
     tests/test_regex_strategy.cpp
+    tests/test_content_strategy.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core
