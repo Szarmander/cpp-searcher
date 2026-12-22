@@ -62,6 +62,7 @@ add_library(searcher_core STATIC
     src/strategies/PathSearchStrategy.cpp
     src/strategies/RegexSearchStrategy.cpp
     src/strategies/ContentSearchStrategy.cpp
+    src/parsers/CsvFileParser.cpp
 )
 
 target_include_directories(searcher_core PUBLIC
