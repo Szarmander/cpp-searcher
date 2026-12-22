@@ -7,11 +7,11 @@
 
 namespace searcher {
 
+    class TextFileParser : public IFileParser
+    {
+    public:
+        std::vector<std::string> extractWords(const std::string &filePath) const override;
 
-class TextFileParser : public iFileParser {
-public:
-    std::vector<std::string> extractWords(const std::string& filePath) const override;
-
-    static std::vector<std::string> tokenizeText(const std::string& text);
-};
+        static std::vector<std::string> tokenizeText(const std::string &text);
+    };
 }

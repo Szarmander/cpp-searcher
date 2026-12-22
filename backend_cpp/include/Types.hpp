@@ -26,6 +26,7 @@ struct SearchResult {
 
     int score = 0;
     int line = 0;
+    std::string preview;
 
     bool operator<(const SearchResult& other) const {
         if (score != other.score) {
