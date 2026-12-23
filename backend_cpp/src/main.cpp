@@ -1,42 +1,60 @@
 #include "SearchEngineApp.hpp"
+#include "network/TcpServer.hpp"
 
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <vector>
+#include <csignal>
+
+namespace {
+    searcher::TcpServer* gServer = nullptr;
+
+void handleSignal(int) {
+    if(gServer != nullptr) {
+        gServer->stop();
+    }
+}
+}
 
 int main(int argc, char* argv[]) {
-    const std::string targetDir = (argc > 1) ? argv[1] : "..";
-    const std::string sampleQuery = (argc > 2) ? argv[2] : "searcher";
+    uint16_t port = 8080;
+    if(argc > 1) {
+        try {
+            port = static_cast<uint16_t>(std::stoi(argv[1]));
+        }
+        catch(const std::exception&) {
+            std::cerr << "Invalid port argument, using default 8080\n";
+        }
+    }
 
-    searcher::SearchEngineApp app("");
-    app.indexDirectory(targetDir, 4);
-
-    auto results = app.search(sampleQuery, searcher::SearchMode::BOTH);
-
-    nlohmann::json resultsJson = nlohmann::json::array();
-    for(const auto &r : results) {
-        resultsJson.push_back({{"file", r.filePath},
-                               {"matchType", r.matchedType},
-                               {"score", r.score}});
-    };
-
-    nlohmann::json output = {
-        {"app", "Searcher Backend (C++)"},
-        {"engineState", searcher::toString(app.getStatus())},
-        {"indexedDir", targetDir},
-        {"indexedFiles", app.getIndexedFileCount()},
-        {"query", sampleQuery},
-        {"matchCount", results.size()},
-        {"results", resultsJson}};
-
+    std::cout << "=== Searcher Backend (C++) ===\n";
 #ifdef _WIN32
-    output["platform"] = "Windows";
+    std::cout << "Platform: Windows\n";
 #elif defined(__APPLE__)
-    output["platform"] = "macOS";
+    std::cout << "Platform: macOS\n";
 #else
-    output["platform"] = "Linux/POSIX";
+    std::cout << "Platform: Linux/POSIX\n";
 #endif
+    std::cout << "Port: 127.0.0.1:" << port << " (Press Ctrl+C to exit)\n";
 
-    std::cout << output.dump(2) << '\n';
+    try {
+        searcher::SearchEngineApp app("index.dat");
+        searcher::TcpServer server(port);
+
+        gServer = &server;
+        std::signal(SIGINT, handleSignal);
+
+        server.start([&app](const std::string &rawJson) {
+            return app.handleJsonRequest(rawJson);
+        });
+
+        gServer = nullptr;
+    }
+    catch (const std::exception &ex) {
+        std::cerr << "[Fatal] " << ex.what() << '\n';
+        return 1;
+    }
+
+    std::cout << "Server stopped cleanly.\n";
     return 0;
 }

@@ -10,6 +10,7 @@
 #include <cctype>
 #include <filesystem>
 #include <iostream>
+#include <nlohmann/json.hpp>
 #include <iterator>
 #include <thread>
 
@@ -222,6 +223,89 @@ std::vector<SearchResult> SearchEngineApp::search(const std::string &query, Sear
     std::sort(results.begin(), results.end());
     return results;
 }
+
+std::string SearchEngineApp::handleJsonRequest(const std::string &rawJson) {
+    using json = nlohmann::json;
+
+    try {
+        json req = json::parse(rawJson);
+        const std::string action = req.value("action", "");
+
+        if(action == "status") {
+            json resp = {
+                {"status",  "ok"},
+                {"engineState",  toString(getStatus())},
+                {"indexedFiles", getIndexedFileCount()}
+            };
+            return resp.dump();
+        }
+
+        if(action == "search") {
+            const std::string query = req.value("query", "");
+            const SearchMode mode = parseSearchMode(req.value("mode", "BOTH"));
+            const auto results = search(query, mode);
+
+            json resultsJson = json::array();
+            for(const auto &r : results) {
+                resultsJson.push_back({
+                    {"file", r.filePath},
+                    {"matchedType", r.matchedType},
+                    {"score", r.score},
+                    {"line", r.line},
+                    {"preview", r.preview}
+                });
+            }
+
+            json resp = {
+                {"status", "ok"},
+                {"engineState", toString(getStatus())},
+                {"results", resultsJson}
+            };
+            return resp.dump();
+        }
+
+        if(action == "index") {
+            std::vector<std::string> pathsToIndex;
+
+            if(req.contains("paths") && req["paths"].is_array()) {
+                for(const auto &item : req["paths"]) {
+                    if(item.is_string()) {
+                        pathsToIndex.push_back(item.get<std::string>());
+                    }
+                }
+            }
+            else if(req.contains("path") && req["path"].is_string()) {
+                pathsToIndex.push_back(req["path"].get<std::string>());
+            }
+
+            if(pathsToIndex.empty()) {
+                return json{
+                    {"status", "error"}, 
+                    {"message", "Missing 'paths' or 'path' field"}
+                }.dump();
+            }
+
+            clearIndex();
+            for(const std::string &dirPath : pathsToIndex) {
+                indexDirectory(dirPath);
+            }
+            saveIndexToDisk();
+
+            json resp = {
+                {"status", "ok"},
+                {"engineState", toString(getStatus())},
+                {"indexedFiles", getIndexedFileCount()}};
+            return resp.dump();
+        }
+
+        return json{{"status", "error"}, {"message", "Unknown action: " + action}}.dump();
+    }
+    catch (const std::exception &ex) {
+        std::cerr << "[SearchEngineApp] JSON request error: " << ex.what() << '\n';
+        return json{{"status", "error"}, {"message", ex.what()}}.dump();
+    }
+}
+
 }
 
 
