@@ -1,10 +1,10 @@
 #include "SearchEngineApp.hpp"
 
 #include "ThreadSafeQueue.hpp"
-#include "parsers/TextFileParser.hpp"
 #include "strategies/ContentSearchStrategy.hpp"
 #include "strategies/PathSearchStrategy.hpp"
 #include "strategies/RegexSearchStrategy.hpp"
+#include "parsers/ParserFactory.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -30,9 +30,7 @@ SearchEngineApp::~SearchEngineApp() {
 }
 
 std::unique_ptr<IFileParser> SearchEngineApp::createParser(const std::string &filePath) {
-    // TODO: Adam add ParserFactory and use it here to create the appropriate parser based on file extension
-    (void)filePath; // Suppress unused parameter warning
-    return std::make_unique<TextFileParser>();
+    return ParserFactory::createParserForFile(filePath);
 }
 
 bool SearchEngineApp::isTextFileExtension(const std::string &filePath) {

@@ -67,6 +67,7 @@ add_library(searcher_core STATIC
     src/parsers/CsvFileParser.cpp
     src/parsers/LogFileParser.cpp
     src/parsers/CodeFileParser.cpp
+    src/parsers/ParserFactory.cpp
 )
 
 target_include_directories(searcher_core PUBLIC
@@ -104,6 +105,7 @@ add_executable(searcher_tests
     tests/test_log_parser.cpp
     tests/test_json_api.cpp
     tests/test_code_parser.cpp
+    tests/test_parser_factory.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core
