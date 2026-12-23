@@ -24,6 +24,8 @@ public:
 
     std::vector<SearchResult> search(const std::string &query, SearchMode mode) const;
 
+    std::string handleJsonRequest(const std::string &rawJson);
+
     void clearIndex();
     EngineStatus getStatus() const;
     size_t getIndexedFileCount() const;

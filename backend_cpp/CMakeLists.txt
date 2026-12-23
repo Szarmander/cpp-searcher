@@ -59,6 +59,7 @@ find_package(Threads REQUIRED)
 # Biblioteka z logiką silnika (dodawajcie tu nowe pliki .cpp — automatycznie trafią do aplikacji i testów)
 add_library(searcher_core STATIC
     src/SearchEngineApp.cpp
+    src/network/TcpServer.cpp
     src/parsers/TextFileParser.cpp
     src/strategies/PathSearchStrategy.cpp
     src/strategies/RegexSearchStrategy.cpp
@@ -101,6 +102,7 @@ add_executable(searcher_tests
     tests/test_search_engine.cpp
     tests/test_csv_parser.cpp
     tests/test_log_parser.cpp
+    tests/test_json_api.cpp
     tests/test_code_parser.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
