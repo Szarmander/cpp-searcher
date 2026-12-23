@@ -75,7 +75,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>com.searcher.ui.SearcherApp</mainClass>
+                    <mainClass>com.searcher.Main</mainClass>
                 </configuration>
             </plugin>
         </plugins>
