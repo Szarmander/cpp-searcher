@@ -37,14 +37,14 @@ ctest --test-dir build -C Release --output-on-failure
 
 ---
 
-## 2. Test uruchomienia Frontendu (Java Swing)
+## 2. Test uruchomienia Frontendu (JavaFX)
 
 Identycznie na **macOS, Linux i Windows**:
 
 ```bash
 cd frontend_java
 mvn test
-mvn compile exec:java
+mvn javafx:run
 ```
 
 Powinno wyświetlić JSON w konsoli i otworzyć puste okno Swing z nazwą systemu operacyjnego.
