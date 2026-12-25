@@ -5,6 +5,7 @@
 #include "strategies/PathSearchStrategy.hpp"
 #include "strategies/RegexSearchStrategy.hpp"
 #include "parsers/ParserFactory.hpp"
+#include "SnippetGenerator.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -213,7 +214,11 @@ std::vector<SearchResult> SearchEngineApp::search(const std::string &query, Sear
         item.line = 0;
         item.preview = "";
 
-        // TODO: Adam for matchedInContent evoke SnippetGenerator(item.filePath, query)
+        if (matchedInContent){
+            Snippet snippet = SnippetGenerator::generate(item.filePath, query);
+            item.line = snippet.line; 
+            item.preview = snippet.preview;
+        }
     
         results.push_back(std::move(item));
     }
