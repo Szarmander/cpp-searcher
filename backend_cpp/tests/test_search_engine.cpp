@@ -52,8 +52,8 @@ TEST(SearchEngineAppTest, IndexesDirectoryAndSearchesAllModes)
     tempDir.writeFile("db_backup_01.zip", "fake zip bytes");
 
     SearchEngineApp engine("");
-    engine.indexDirectory(tempDir.path(), 2);
-
+    engine.indexDirectories({tempDir.path()}, 2);
+    
     EXPECT_EQ(engine.getStatus(), EngineStatus::READY);
     EXPECT_EQ(engine.getIndexedFileCount(), 4u);
 

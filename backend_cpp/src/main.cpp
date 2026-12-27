@@ -1,6 +1,7 @@
 #include "SearchEngineApp.hpp"
 #include "network/TcpServer.hpp"
 
+#include <chrono>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <vector>
@@ -39,6 +40,8 @@ int main(int argc, char* argv[]) {
 
     try {
         searcher::SearchEngineApp app("index.dat");
+        app.startAutoRefresh(std::chrono::seconds(5));
+        std::cout << "Auto-refresh: enabled (every 5s)\n";
         searcher::TcpServer server(port);
 
         gServer = &server;

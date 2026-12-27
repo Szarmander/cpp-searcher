@@ -27,6 +27,7 @@ SearchEngineApp::SearchEngineApp(std::string indexFilePath)
 }
 
 SearchEngineApp::~SearchEngineApp() {
+    stopAutoRefresh();
     saveIndexToDisk();
 }
 
@@ -67,9 +68,16 @@ void SearchEngineApp::saveIndexToDisk() const {
 }
 
 void SearchEngineApp::clearIndex() {
-    std::lock_guard<std::mutex> lock(dataMutex_);
-    filePaths_.clear();
-    invertedIndex_.clear();
+    {
+        std::lock_guard<std::mutex> lock(dataMutex_);
+        filePaths_.clear();
+        invertedIndex_.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(watcherMutex_);
+        watchedDirs_.clear();
+        lastSnapshot_.clear();
+    }
 }
 
 EngineStatus SearchEngineApp::getStatus() const {
@@ -82,91 +90,272 @@ size_t SearchEngineApp::getIndexedFileCount() const {
     return filePaths_.size();
 }
 
-void SearchEngineApp::indexDirectory(const std::string &directoryPath, size_t workerCount) {
-    if(!fs::exists(directoryPath) || !fs::is_directory(directoryPath)) {
-        std::cerr << "[SearchEngineApp] Invalid directory: " << directoryPath << '\n';
-        std::lock_guard<std::mutex> lock(dataMutex_);
-        status_ = EngineStatus::ERROR_STATE;
-        return;
+bool SearchEngineApp::buildTemporaryIndex(
+    const std::vector<std::string>& directoryPaths,
+    size_t workerCount,
+    std::vector<std::string>& outFilePaths,
+    std::unordered_map<std::string, std::vector<uint32_t>>& outInvertedIndex) const {
+
+    bool hasValidDirectory = false;
+    for(const std::string& dir : directoryPaths) {
+        if(fs::exists(dir) && fs::is_directory(dir)) {
+            hasValidDirectory = true;
+        }
+        else {
+            std::cerr << "[SearchEngineApp] Invalid directory: " << dir << '\n';
+        }
     }
 
+    if(!hasValidDirectory) {
+        return false;
+    }
     if(workerCount == 0) {
         workerCount = 1;
     }
 
-    {
-        std::lock_guard<std::mutex> lock(dataMutex_);
-        status_ = EngineStatus::INDEXING;
-    }
-
     ThreadSafeQueue<std::string> fileQueue;
+    std::mutex localMutex;
 
     std::vector<std::thread> workers;
     workers.reserve(workerCount);
 
-    for(size_t i = 0; i < workerCount; i++) {
-        workers.emplace_back([this, &fileQueue]() {
-            while(auto filePath = fileQueue.pop()) {
+    for (size_t i = 0; i < workerCount; ++i) {
+        workers.emplace_back([this, &fileQueue, &localMutex, &outFilePaths, &outInvertedIndex]()
+                             {
+            while (auto filePath = fileQueue.pop()) {
                 uint32_t fileId = 0;
                 {
-                    std::lock_guard<std::mutex> lock(dataMutex_);
-                    fileId = static_cast<uint32_t>(filePaths_.size());
-                    filePaths_.push_back(*filePath);
+                    std::lock_guard<std::mutex> lock(localMutex);
+                    fileId = static_cast<uint32_t>(outFilePaths.size());
+                    outFilePaths.push_back(*filePath);
                 }
 
-                if(!isTextFileExtension(*filePath)) {
+                if (!isTextFileExtension(*filePath)) {
                     continue;
                 }
 
                 std::unique_ptr<IFileParser> parser = createParser(*filePath);
                 std::vector<std::string> words = parser->extractWords(*filePath);
 
-                if(words.empty()) {
+                if (words.empty()) {
                     continue;
                 }
 
-                std::lock_guard<std::mutex> lock(dataMutex_);
-                for(const auto &word : words) {
-                    invertedIndex_[word].push_back(fileId);
+                std::lock_guard<std::mutex> lock(localMutex);
+                for (const auto& word : words) {
+                    outInvertedIndex[word].push_back(fileId);
                 }
-            }
-        });
+            } });
     }
 
-    try {
-        auto options = fs::directory_options::skip_permission_denied;
-        for(fs::recursive_directory_iterator it(directoryPath, options), end; it != end; it++) {
-            const std::string fileName = it->path().filename().string();
+    for (const std::string &directoryPath : directoryPaths) {
+        if (!fs::exists(directoryPath) || !fs::is_directory(directoryPath)) {
+            continue;
+        }
 
-            if(fileName.rfind("._", 0) == 0) {
-                continue;
-            }
+        try {
+            auto options = fs::directory_options::skip_permission_denied;
+            for (fs::recursive_directory_iterator it(directoryPath, options), end; it != end; it++) {
+                const std::string fileName = it->path().filename().string();
 
-            if(it->is_directory()) {
-                if(shouldIgnoreDirectory(fileName)) {
-                    it.disable_recursion_pending();
+                if (fileName.rfind("._", 0) == 0) {
+                    continue;
                 }
-                continue;
-            }
 
-            if(it->is_regular_file()) {
-                fileQueue.push(it->path().string());
+                if (it->is_directory()) {
+                    if (shouldIgnoreDirectory(fileName)) {
+                        it.disable_recursion_pending();
+                    }
+                    continue;
+                }
+
+                if (it->is_regular_file()) {
+                    fileQueue.push(it->path().string());
+                }
             }
         }
-    } catch(const fs::filesystem_error &ex) {
-        std::cerr << "[SearchEngineApp] Filesystem error: " << ex.what() << '\n';
+        catch (const fs::filesystem_error &ex) {
+            std::cerr << "[SearchEngineApp] Filesystem error: " << ex.what() << '\n';
+        }
     }
 
     fileQueue.stop();
-    for(std::thread &worker : workers) {
-        if(worker.joinable()) {
+    for (std::thread &worker : workers) {
+        if (worker.joinable()) {
             worker.join();
         }
     }
 
+    return true;
+}
+
+SearchEngineApp::DiskSnapshot SearchEngineApp::buildDiskSnapshot(
+    const std::vector<std::string> &directoryPaths) const {
+
+    DiskSnapshot snapshot;
+    for (const std::string &directoryPath : directoryPaths) {
+        if (!fs::exists(directoryPath) || !fs::is_directory(directoryPath)) {
+            continue;
+        }
+
+        try {
+            auto options = fs::directory_options::skip_permission_denied;
+            for (fs::recursive_directory_iterator it(directoryPath, options), end; it != end; ++it) {
+                const std::string fileName = it->path().filename().string();
+
+                if (fileName.rfind("._", 0) == 0) {
+                    continue;
+                }
+
+                if (it->is_directory()) {
+                    if (shouldIgnoreDirectory(fileName)) {
+                        it.disable_recursion_pending();
+                    }
+                    continue;
+                }
+
+                if (it->is_regular_file()) {
+                    std::error_code ecTime;
+                    std::error_code ecSize;
+                    FileStamp stamp;
+                    stamp.lastWrite = fs::last_write_time(it->path(), ecTime);
+                    stamp.fileSize = fs::file_size(it->path(), ecSize);
+                    if (!ecTime && !ecSize) {
+                        snapshot[it->path().string()] = stamp;
+                    }
+                }
+            }
+        }
+        catch (const fs::filesystem_error &ex) {
+            std::cerr << "[SearchEngineApp] Snapshot error: " << ex.what() << '\n';
+        }
+    }
+
+    return snapshot;
+}
+
+void SearchEngineApp::indexDirectories(const std::vector<std::string> &directoryPaths, size_t workerCount)
+{
     {
         std::lock_guard<std::mutex> lock(dataMutex_);
+        status_ = EngineStatus::INDEXING;
+    }
+
+    std::vector<std::string> newFilePaths;
+    std::unordered_map<std::string, std::vector<uint32_t>> newInvertedIndex;
+
+    const bool ok = buildTemporaryIndex(directoryPaths, workerCount,
+                                        newFilePaths, newInvertedIndex);
+    if (!ok)
+    {
+        std::lock_guard<std::mutex> lock(dataMutex_);
+        status_ = EngineStatus::ERROR_STATE;
+        return;
+    }
+
+    DiskSnapshot snapshot = buildDiskSnapshot(directoryPaths);
+
+    {
+        std::lock_guard<std::mutex> lock(dataMutex_);
+        filePaths_ = std::move(newFilePaths);
+        invertedIndex_ = std::move(newInvertedIndex);
         status_ = EngineStatus::READY;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(watcherMutex_);
+        watchedDirs_ = directoryPaths;
+        lastSnapshot_ = std::move(snapshot);
+    }
+}
+
+void SearchEngineApp::startAutoRefresh(std::chrono::milliseconds interval)
+{
+    stopAutoRefresh();
+
+    if (interval.count() <= 0)
+    {
+        interval = std::chrono::seconds(5);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(watcherMutex_);
+        stopWatcher_ = false;
+    }
+
+    watcherThread_ = std::thread(&SearchEngineApp::autoRefreshLoop, this, interval);
+}
+
+void SearchEngineApp::stopAutoRefresh()
+{
+    {
+        std::lock_guard<std::mutex> lock(watcherMutex_);
+        stopWatcher_ = true;
+    }
+    watcherCv_.notify_all();
+
+    if (watcherThread_.joinable())
+    {
+        watcherThread_.join();
+    }
+}
+
+void SearchEngineApp::autoRefreshLoop(std::chrono::milliseconds interval)
+{
+    while (true)
+    {
+        std::vector<std::string> dirsToCheck;
+        DiskSnapshot previousSnapshot;
+
+        {
+            std::unique_lock<std::mutex> lock(watcherMutex_);
+            watcherCv_.wait_for(lock, interval, [this]()
+                                { return stopWatcher_; });
+            if (stopWatcher_)
+            {
+                break;
+            }
+            dirsToCheck = watchedDirs_;
+            previousSnapshot = lastSnapshot_;
+        }
+
+        if (dirsToCheck.empty())
+        {
+            continue;
+        }
+
+        DiskSnapshot currentSnapshot = buildDiskSnapshot(dirsToCheck);
+        if (currentSnapshot == previousSnapshot)
+        {
+            continue;
+        }
+
+        std::cout << "[SearchEngineApp] Detected disk changes — refreshing index...\n";
+
+        std::vector<std::string> newFilePaths;
+        std::unordered_map<std::string, std::vector<uint32_t>> newInvertedIndex;
+        if (!buildTemporaryIndex(dirsToCheck, 4, newFilePaths, newInvertedIndex))
+        {
+            continue;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(watcherMutex_);
+            if (stopWatcher_ || watchedDirs_ != dirsToCheck)
+            {
+                continue;
+            }
+            lastSnapshot_ = std::move(currentSnapshot);
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(dataMutex_);
+            filePaths_ = std::move(newFilePaths);
+            invertedIndex_ = std::move(newInvertedIndex);
+            status_ = EngineStatus::READY;
+        }
+
+        saveIndexToDisk();
     }
 }
 
@@ -270,28 +459,25 @@ std::string SearchEngineApp::handleJsonRequest(const std::string &rawJson) {
         if(action == "index") {
             std::vector<std::string> pathsToIndex;
 
-            if(req.contains("paths") && req["paths"].is_array()) {
-                for(const auto &item : req["paths"]) {
-                    if(item.is_string()) {
+            if (req.contains("paths") && req["paths"].is_array()) {
+                for (const auto &item : req["paths"]) {
+                    if (item.is_string()) {
                         pathsToIndex.push_back(item.get<std::string>());
                     }
                 }
             }
-            else if(req.contains("path") && req["path"].is_string()) {
+            else if (req.contains("path") && req["path"].is_string()) {
                 pathsToIndex.push_back(req["path"].get<std::string>());
             }
 
-            if(pathsToIndex.empty()) {
+            if (pathsToIndex.empty()) {
                 return json{
-                    {"status", "error"}, 
-                    {"message", "Missing 'paths' or 'path' field"}
-                }.dump();
+                    {"status", "error"},
+                    {"message", "Missing 'paths' or 'path' field"}}
+                    .dump();
             }
 
-            clearIndex();
-            for(const std::string &dirPath : pathsToIndex) {
-                indexDirectory(dirPath);
-            }
+            indexDirectories(pathsToIndex);
             saveIndexToDisk();
 
             json resp = {
