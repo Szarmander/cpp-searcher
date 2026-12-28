@@ -6,6 +6,7 @@
 #include "strategies/RegexSearchStrategy.hpp"
 #include "parsers/ParserFactory.hpp"
 #include "SnippetGenerator.hpp"
+#include "IndexSerializer.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -57,14 +58,15 @@ void SearchEngineApp::loadIndexFromDisk() {
     if (indexFilePath_.empty()) {
         return;
     }
-    // TODO Adam: Add IndexSerializer::load(indexFilePath_, filePaths_, invertedIndex_)
+    IndexSerializer::load(indexFilePath_, filePaths_, invertedIndex_);
 }
 
 void SearchEngineApp::saveIndexToDisk() const {
     if (indexFilePath_.empty()) {
         return;
     }
-    // TODO Adam: Add IndexSerializer::save(indexFilePath_, filePaths_, invertedIndex_)
+    std::lock_guard<std::mutex> lock(dataMutex_);
+    IndexSerializer::save(indexFilePath_, filePaths_, invertedIndex_);
 }
 
 void SearchEngineApp::clearIndex() {
