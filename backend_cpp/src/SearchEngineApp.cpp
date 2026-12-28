@@ -186,7 +186,10 @@ namespace searcher
             try
             {
                 auto options = fs::directory_options::skip_permission_denied;
-                for (fs::recursive_directory_iterator it(dirPath, options), end; it != end; it++)
+                std::error_code ec;
+                for (fs::recursive_directory_iterator it(dirPath, options, ec), end;
+                     !ec && it != end;
+                     it.increment(ec))
                 {
                     try
                     {
@@ -197,7 +200,14 @@ namespace searcher
                             continue;
                         }
 
-                        if (it->is_directory())
+                        std::error_code statusEc;
+                        if (it->is_symlink(statusEc) || statusEc)
+                        {
+                            it.disable_recursion_pending();
+                            continue;
+                        }
+
+                        if (it->is_directory(statusEc))
                         {
                             if (shouldIgnoreDirectory(fileName))
                             {
@@ -206,7 +216,7 @@ namespace searcher
                             continue;
                         }
 
-                        if (it->is_regular_file())
+                        if (it->is_regular_file(statusEc))
                         {
                             fileQueue.push(it->path().u8string());
                         }
@@ -251,7 +261,10 @@ namespace searcher
             try
             {
                 auto options = fs::directory_options::skip_permission_denied;
-                for (fs::recursive_directory_iterator it(dirPath, options), end; it != end; ++it)
+                std::error_code ec;
+                for (fs::recursive_directory_iterator it(dirPath, options, ec), end;
+                     !ec && it != end;
+                     it.increment(ec))
                 {
                     try
                     {
@@ -262,7 +275,14 @@ namespace searcher
                             continue;
                         }
 
-                        if (it->is_directory())
+                        std::error_code statusEc;
+                        if (it->is_symlink(statusEc) || statusEc)
+                        {
+                            it.disable_recursion_pending();
+                            continue;
+                        }
+
+                        if (it->is_directory(statusEc))
                         {
                             if (shouldIgnoreDirectory(fileName))
                             {
@@ -271,7 +291,7 @@ namespace searcher
                             continue;
                         }
 
-                        if (it->is_regular_file())
+                        if (it->is_regular_file(statusEc))
                         {
                             std::error_code ecTime;
                             std::error_code ecSize;
