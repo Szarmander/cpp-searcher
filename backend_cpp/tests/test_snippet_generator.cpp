@@ -30,20 +30,25 @@ const std::vector<Case> cases = {
     {"single_line.txt",    "hello world",                              "hello",     1, "hello world"},
     {"match_in_middle.txt","the quick brown fox",                      "brown",     1, "the quick brown fox"},
     {"match_at_end.txt",   "the quick brown fox",                      "fox",       1, "the quick brown fox"},
-    {"third_line.txt",     "first line\nsecond line\nfound it here\n", "found",     3, "found it here"},
-    {"last_line_no_nl.txt","one\ntwo\nthree",                          "three",     3, "three"},
+    {"third_line.txt",     "first line\nsecond line\nfound it here\n", "found",     3, "second line\nfound it here"},
+    {"last_line_no_nl.txt","one\ntwo\nthree",                          "three",     3, "two\nthree"},
     // --- case-insensitivity ---
     {"upper_in_file.txt",  "ERROR: disk full",                         "error",     1, "ERROR: disk full"},
     {"upper_in_query.txt", "error: disk full",                         "ERROR",     1, "error: disk full"},
     {"mixed_case.txt",     "SearchEngineApp started",                  "sEaRcHeNgInE", 1, "SearchEngineApp started"},
     // --- first match wins ---
-    {"multiple_matches.txt","no\nfoo first\nfoo second\n",             "foo",       2, "foo first"},
+    {"multiple_matches.txt","no\nfoo first\nfoo second\n",             "foo",       2, "no\nfoo first\nfoo second"},
     {"same_line_twice.txt","foo and foo again",                        "foo",       1, "foo and foo again"},
     // --- partial words / phrases ---
     {"substring.txt",      "configuration loaded",                     "config",    1, "configuration loaded"},
-    {"phrase.txt",         "line one\nhello big world\n",              "big world", 2, "hello big world"},
+    {"phrase.txt",         "line one\nhello big world\n",              "big world", 2, "line one\nhello big world"},
+    // --- multi-word queries ---
+    {"words_apart.txt",    "intro\nI like Java\nx\ny\nSwing here\n",   "java swing", 2, "intro\nI like Java\nx"},
+    {"phrase_first.txt",   "java only\nx\ny\njava swing\nend\n",       "java swing", 4, "y\njava swing\nend"},
+    {"whole_word.txt",     "javascript\nx\njava\n",                    "swing java", 3, "x\njava"},
+    {"no_word_found.txt",  "a\nb\n",                                   "java swing", 0, ""},
     // --- line endings / whitespace ---
-    {"crlf.txt",           "alpha\r\nbeta\r\ngamma\r\n",               "beta",      2, "beta"},
+    {"crlf.txt",           "alpha\r\nbeta\r\ngamma\r\n",               "beta",      2, "alpha\nbeta\ngamma"},
     {"empty_lines.txt",    "\n\n\ntarget\n",                           "target",    4, "target"},
     {"tabs.txt",           "key\tvalue\tmatch",                        "value",     1, "key\tvalue\tmatch"},
     // --- not found / empty ---
