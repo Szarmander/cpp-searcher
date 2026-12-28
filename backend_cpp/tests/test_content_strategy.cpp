@@ -34,3 +34,14 @@ TEST(ContentSearchStrategyTest, FindsFilesContainingAllQueryWords)
     auto missing = strategy.search("projekt python");
     EXPECT_TRUE(missing.empty());
 }
+
+TEST(ContentSearchStrategyTest, IgnoresStopWordsInQuery)
+{
+    std::unordered_map<std::string, std::vector<uint32_t>> index = {
+        {"ala", {0, 1}},
+        {"kot", {1}}
+    };
+    ContentSearchStrategy strategy(index);
+
+    EXPECT_EQ(strategy.search("ala i kot"), (std::vector<uint32_t>{1}));
+}
