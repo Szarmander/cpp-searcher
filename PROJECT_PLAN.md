@@ -11,7 +11,7 @@
 Zamiast robić prostą grę czy jednorazową aplikację „tylko na zaliczenie”, budujemy **realnie użyteczne narzędzie desktopowe** (świetne również do portfolio na GitHubie), które w naturalny sposób wykorzystuje mocne strony obu wymaganych języków:
 
 - **C++ (Backend / Silnik)** — odpowiada za wydajność: wielowątkowe skanowanie dysku, parsowanie plików, budowę struktur wyszukiwawczych w pamięci RAM oraz obsługę zapytań w ułamkach milisekundy.
-- **Java (Frontend / Aplikacja GUI Swing)** — odpowiada za interfejs użytkownika, wygodną konfigurację, asynchroniczną komunikację z silnikiem i czytelne prezentowanie wyników.
+- **Java (Frontend / Aplikacja GUI JavaFX)** — odpowiada za interfejs użytkownika, wygodną konfigurację, asynchroniczną komunikację z silnikiem i czytelne prezentowanie wyników.
 
 ### Co potrafi aplikacja?
 1. **Szukanie po nazwach i ścieżkach plików** — działa dla każdego typu pliku (obrazy, PDF-y, archiwa, dokumenty).
@@ -108,7 +108,7 @@ Dodatkowe akcje: `{"action": "status"}` oraz `{"action": "index", "paths": [...]
   - `RegexSearchStrategy` (na wzór `PathSearchStrategy`, z `<regex>` i `try/catch`),
   - `SnippetGenerator` (wyciąganie nr linii i fragmentu tekstu przez `<fstream>`) oraz zapis/odczyt indeksu `index.dat`,
   - Wszystkie testy jednostkowe C++ w GoogleTest (dla modułów własnych oraz rdzenia: `ContentSearchStrategy`, `ThreadSafeQueue<T>`, `SearchEngineApp`).
-- **Osoba 3 — Java Frontend (Swing) i Klient TCP:**
+- **Osoba 3 — Java Frontend (JavaFX) i Klient TCP:**
   - **Architektura GUI (JavaFX, FXML + CSS):** główne okno aplikacji (pasek wyszukiwania, przełącznik trybów `enum SearchMode`, wybór katalogów do indeksowania, wskaźnik stanu silnika), debouncing wpisywania (`PauseTransition`, 300 ms) oraz obsługa akcji użytkownika (np. otwieranie znalezionego pliku/lokalizacji w systemie).
   - **Polimorficzne karty wyników i kolekcje:** hierarchia klas kart wyników (klasa abstrakcyjna/interfejs + podklasy dla dopasowań po ścieżce, zawartości ze snippetem i numerem linii oraz trybu hybrydowego), podświetlanie trafień oraz zarządzanie wynikami i filtrami (`ArrayList`, `HashSet`).
   - **Komunikacja sieciowa, asynchroniczność i konfiguracja:** `TcpClient` (`AutoCloseable` + Shutdown Hook), generyczny wrapper `ServerResponse<T>` z serializacją JSON (Gson), obsługa błędów połączenia (`ConnectException`, niedostępność silnika), asynchroniczne zapytania w tle (`javafx.concurrent.Task` + `ExecutorService` z anulowaniem nieaktualnych zapytań) oraz `ConfigManager` (zapis/odczyt `config.properties`).

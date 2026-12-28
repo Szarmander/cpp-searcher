@@ -88,6 +88,9 @@ if(WIN32)
         WIN32_LEAN_AND_MEAN
         NOMINMAX
     )
+    if(MSVC)
+        target_compile_options(searcher_core PUBLIC /utf-8)
+    endif()
 endif()
 
 # Main executable

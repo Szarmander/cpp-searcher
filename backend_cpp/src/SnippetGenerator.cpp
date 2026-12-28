@@ -4,6 +4,7 @@
 #include <iostream>
 #include <cctype>
 #include <algorithm>
+#include <filesystem>
 
 namespace searcher {
 
@@ -13,7 +14,7 @@ namespace searcher {
             return {0,""};
         }
 
-        std::ifstream file(filePath);
+        std::ifstream file(std::filesystem::u8path(filePath));
         if (!file.is_open()){
             std::cerr << "[SnippetGenerator] Cannot open file: " << filePath << '\n';
             return {0,""};
