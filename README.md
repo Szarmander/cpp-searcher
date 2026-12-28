@@ -1,4 +1,4 @@
-# Searcher — Lokalna Wyszukiwarka Plików (C++ & Java Swing)
+# Searcher — Lokalna Wyszukiwarka Plików (C++ & JavaFX)
 
 Czysty szkielet projektu zespołowego przygotowany pod **macOS / Linux** oraz **Windows**.
 Pełny opis koncepcji, wymagań (140/100 pkt) i podziału zadań znajduje się w [PROJECT_PLAN.md](PROJECT_PLAN.md).
@@ -47,4 +47,4 @@ mvn test
 mvn javafx:run
 ```
 
-Powinno wyświetlić JSON w konsoli i otworzyć puste okno Swing z nazwą systemu operacyjnego.
+Powinno wyświetlić JSON w konsoli i otworzyć okno JavaFX.

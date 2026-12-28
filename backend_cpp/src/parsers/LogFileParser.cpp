@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <fstream>
 #include <regex>
+#include <filesystem>
 
 namespace searcher {
     std::vector<std::string> LogFileParser::tokenizeText(const std::string& text){
@@ -19,7 +20,7 @@ namespace searcher {
         return TextFileParser::tokenizeText(normalized);
     }
     std::vector<std::string> LogFileParser::extractWords(const std::string& filePath) const{
-        std::ifstream file(filePath);
+        std::ifstream file(std::filesystem::u8path(filePath));
         if (!file.is_open()) {
             std::cerr << "[LogFileParser] Cannot open file: " << filePath << '\n';
             return {};

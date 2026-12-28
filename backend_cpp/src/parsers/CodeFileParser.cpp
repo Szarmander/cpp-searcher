@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <filesystem>
 #include <algorithm>
 #include <sstream>
 #include <unordered_set>
@@ -53,7 +54,7 @@ namespace searcher {
         }
     
     std::vector<std::string> CodeFileParser::extractWords(const std::string &filePath) const {
-        std::ifstream file(filePath);
+        std::ifstream file(std::filesystem::u8path(filePath));
         if (!file.is_open()) {
             std::cerr << "[CodeFileParser] Cannot open file: " << filePath << '\n';
             return {};

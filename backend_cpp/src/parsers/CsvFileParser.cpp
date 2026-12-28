@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <filesystem>
 
 namespace searcher {
 
@@ -15,7 +16,7 @@ namespace searcher {
         return TextFileParser::tokenizeText(normalized);
     }
     std::vector<std::string> CsvFileParser::extractWords(const std::string &filePath) const {
-        std::ifstream file(filePath);
+        std::ifstream file(std::filesystem::u8path(filePath));
         if (!file.is_open()) {
             std::cerr << "[CsvFileParser] Cannot open file: " << filePath << '\n';
             return {};
