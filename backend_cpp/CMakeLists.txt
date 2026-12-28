@@ -69,6 +69,7 @@ add_library(searcher_core STATIC
     src/parsers/CodeFileParser.cpp
     src/parsers/ParserFactory.cpp
     src/SnippetGenerator.cpp
+    src/IndexSerializer.cpp
 )
 
 target_include_directories(searcher_core PUBLIC
@@ -109,6 +110,7 @@ add_executable(searcher_tests
     tests/test_parser_factory.cpp
     tests/test_snippet_generator.cpp
     tests/test_auto_refresh.cpp
+    tests/test_index_serializer.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core
