@@ -75,3 +75,53 @@ TEST(AutoRefreshTest, DetectsAddedModifiedAndDeletedFilesAutomatically)
     app.stopAutoRefresh();
     fs::remove_all(tempDir);
 }
+
+TEST(AutoRefreshTest, DetectsOfflineEditsAfterServerRestart)
+{
+    fs::path tempRoot = fs::temp_directory_path() / "searcher_restart_refresh_test";
+    fs::remove_all(tempRoot);
+
+    fs::path watchedDir = tempRoot / "docs";
+    fs::create_directories(watchedDir);
+
+    fs::path docFile = watchedDir / "raport.txt";
+    {
+        std::ofstream out(docFile);
+        out << "stara wersja dokumentu raport raport raport";
+    }
+
+    const std::string indexPath = (tempRoot / "index.dat").u8string();
+
+    {
+        SearchEngineApp app1(indexPath);
+        app1.indexDirectories({watchedDir.u8string()}, 2);
+        ASSERT_EQ(app1.search("stara", SearchMode::CONTENT).size(), 1u);
+    }
+
+    ASSERT_TRUE(fs::exists(fs::u8path(indexPath)));
+    ASSERT_TRUE(fs::exists(fs::u8path(indexPath + ".meta")));
+
+    {
+        std::ofstream out(docFile);
+        out << "zaktualizowana tresc po wylaczeniu serwera";
+    }
+    {
+        std::ofstream out(watchedDir / "offline_dodany.txt");
+        out << "nowy plik stworzony offline";
+    }
+
+    {
+        SearchEngineApp app2(indexPath);
+        app2.startAutoRefresh(std::chrono::milliseconds(100));
+
+        EXPECT_TRUE(waitUntil([&app2]()
+                              { return app2.getIndexedFileCount() == 2u &&
+                                       !app2.search("zaktualizowana", SearchMode::CONTENT).empty() &&
+                                       !app2.search("offline", SearchMode::CONTENT).empty() &&
+                                       app2.search("stara", SearchMode::CONTENT).empty(); }));
+
+        app2.stopAutoRefresh();
+    }
+
+    fs::remove_all(tempRoot);
+}

@@ -15,6 +15,7 @@
 #include <nlohmann/json.hpp>
 #include <iterator>
 #include <thread>
+#include <fstream>
 
 namespace fs = std::filesystem;
 
@@ -61,21 +62,164 @@ namespace searcher
 
     void SearchEngineApp::loadIndexFromDisk()
     {
-        if (indexFilePath_.empty())
-        {
+        if (indexFilePath_.empty()) {
             return;
         }
-        IndexSerializer::load(indexFilePath_, filePaths_, invertedIndex_);
+        bool indexLoaded = false; {
+            std::lock_guard<std::mutex> lock(dataMutex_);
+            indexLoaded = IndexSerializer::load(indexFilePath_, filePaths_, invertedIndex_);
+        }
+        loadWatcherMetaFromDisk();
+        if (!indexLoaded) {
+            std::lock_guard<std::mutex> lock(watcherMutex_);
+            lastSnapshot_.clear();
+        }
     }
 
     void SearchEngineApp::saveIndexToDisk() const
     {
-        if (indexFilePath_.empty())
-        {
+        if (indexFilePath_.empty()) {
             return;
         }
-        std::lock_guard<std::mutex> lock(dataMutex_);
-        IndexSerializer::save(indexFilePath_, filePaths_, invertedIndex_);
+        {
+            std::lock_guard<std::mutex> lock(dataMutex_);
+            IndexSerializer::save(indexFilePath_, filePaths_, invertedIndex_);
+        }
+        saveWatcherMetaToDisk();
+    }
+
+    void SearchEngineApp::loadWatcherMetaFromDisk()
+    {
+        if (indexFilePath_.empty()) {
+            return;
+        }
+
+        const std::string metaPath = indexFilePath_ + ".meta";
+        std::ifstream file(fs::u8path(metaPath), std::ios::binary);
+        if (!file.is_open()) {
+            return;
+        }
+
+        auto skipLineEnding = [&file]()
+        {
+            if (file.peek() == '\r')
+                file.get();
+            if (file.peek() == '\n')
+                file.get();
+        };
+
+        size_t dirCount = 0;
+        if (!(file >> dirCount)) {
+            return;
+        }
+        skipLineEnding();
+
+        std::vector<std::string> loadedDirs;
+        loadedDirs.reserve(dirCount);
+        std::string line;
+        for (size_t i = 0; i < dirCount; ++i) {
+            if (!std::getline(file, line)) {
+                return;
+            }
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            loadedDirs.push_back(std::move(line));
+        }
+
+        size_t snapshotCount = 0;
+        if (!(file >> snapshotCount)) {
+            return;
+        }
+        skipLineEnding();
+
+        DiskSnapshot loadedSnapshot;
+        loadedSnapshot.reserve(snapshotCount);
+        for (size_t i = 0; i < snapshotCount; ++i) {
+            int64_t ticks = 0;
+            uintmax_t fileSize = 0;
+            if (!(file >> ticks >> fileSize)) {
+                return;
+            }
+            skipLineEnding();
+
+            if (!std::getline(file, line)) {
+                return;
+            }
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+
+            FileStamp stamp;
+            stamp.lastWrite = fs::file_time_type(fs::file_time_type::duration(ticks));
+            stamp.fileSize = fileSize;
+            loadedSnapshot[std::move(line)] = stamp;
+        }
+
+        std::lock_guard<std::mutex> lock(watcherMutex_);
+        watchedDirs_ = std::move(loadedDirs);
+        lastSnapshot_ = std::move(loadedSnapshot);
+    }
+
+    void SearchEngineApp::saveWatcherMetaToDisk() const
+    {
+        if (indexFilePath_.empty()) {
+            return;
+        }
+
+        std::vector<std::string> dirsCopy;
+        DiskSnapshot snapshotCopy; {
+            std::lock_guard<std::mutex> lock(watcherMutex_);
+            dirsCopy = watchedDirs_;
+            snapshotCopy = lastSnapshot_;
+        }
+
+        const fs::path targetPath = fs::u8path(indexFilePath_ + ".meta");
+        const fs::path tmpPath = fs::u8path(indexFilePath_ + ".meta.tmp");
+
+        {
+            std::ofstream file(tmpPath, std::ios::binary | std::ios::trunc);
+            if (!file.is_open()) {
+                std::cerr << "[SearchEngineApp] Cannot open watcher meta file: "
+                          << indexFilePath_ << ".meta.tmp\n";
+                return;
+            }
+
+            file << dirsCopy.size() << '\n';
+            for (const std::string &dir : dirsCopy) {
+                file << dir << '\n';
+            }
+
+            file << snapshotCopy.size() << '\n';
+            for (const auto &entry : snapshotCopy) {
+                const int64_t ticks =
+                    static_cast<int64_t>(entry.second.lastWrite.time_since_epoch().count());
+                file << ticks << ' ' << entry.second.fileSize << '\n';
+                file << entry.first << '\n';
+            }
+
+            file.flush();
+            if (file.fail()) {
+                file.close();
+                std::error_code rmEc;
+                fs::remove(tmpPath, rmEc);
+                return;
+            }
+        }
+
+        std::error_code ec;
+        fs::rename(tmpPath, targetPath, ec);
+        if (ec) {
+            std::error_code rmEc;
+            fs::remove(targetPath, rmEc);
+            ec.clear();
+            fs::rename(tmpPath, targetPath, ec);
+            if (ec) {
+                std::cerr << "[SearchEngineApp] Watcher meta rename failed: "
+                          << ec.message() << '\n';
+                fs::remove(tmpPath, rmEc);
+            }
+        }
     }
 
     void SearchEngineApp::clearIndex()
@@ -164,6 +308,9 @@ namespace searcher
                         continue;
                     }
 
+                    std::sort(words.begin(), words.end());
+                    words.erase(std::unique(words.begin(), words.end()), words.end());
+
                     std::lock_guard<std::mutex> lock(localMutex);
                     for (const auto& word : words) {
                         outInvertedIndex[word].push_back(fileId);
@@ -195,7 +342,7 @@ namespace searcher
                     {
                         const std::string fileName = it->path().filename().u8string();
 
-                        if (fileName.rfind("._", 0) == 0 || fileName == "index.dat")
+                        if (fileName.rfind("._", 0) == 0 || fileName.rfind("index.dat", 0) == 0)
                         {
                             continue;
                         }
@@ -275,7 +422,7 @@ namespace searcher
                     {
                         const std::string fileName = it->path().filename().u8string();
 
-                        if (fileName.rfind("._", 0) == 0 || fileName == "index.dat")
+                        if (fileName.rfind("._", 0) == 0 || fileName.rfind("index.dat", 0) == 0)
                         {
                             continue;
                         }
@@ -403,6 +550,7 @@ namespace searcher
 
     void SearchEngineApp::autoRefreshLoop(std::chrono::milliseconds interval)
     {
+        bool firstCheck = true;
         while (true)
         {
             std::vector<std::string> dirsToCheck;
@@ -410,8 +558,11 @@ namespace searcher
 
             {
                 std::unique_lock<std::mutex> lock(watcherMutex_);
-                watcherCv_.wait_for(lock, interval, [this]()
-                                    { return stopWatcher_; });
+                if (!firstCheck) {
+                    watcherCv_.wait_for(lock, interval, [this]()
+                                        { return stopWatcher_; });
+                }
+                firstCheck = false;
                 if (stopWatcher_)
                 {
                     break;
