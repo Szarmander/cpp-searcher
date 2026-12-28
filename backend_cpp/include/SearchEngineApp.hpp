@@ -68,6 +68,8 @@ private:
 
     void loadIndexFromDisk();
     void saveIndexToDisk() const;
+    void loadWatcherMetaFromDisk();
+    void saveWatcherMetaToDisk() const;
 
     std::string indexFilePath_;
     EngineStatus status_ = EngineStatus::IDLE;
@@ -77,7 +79,7 @@ private:
     std::vector<std::string> filePaths_;
     std::unordered_map<std::string, std::vector<uint32_t>> invertedIndex_;
 
-    std::mutex watcherMutex_;
+    mutable std::mutex watcherMutex_;
     std::condition_variable watcherCv_;
     std::thread watcherThread_;
     bool stopWatcher_ = false;
