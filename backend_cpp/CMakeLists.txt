@@ -116,6 +116,7 @@ add_executable(searcher_tests
     tests/test_snippet_generator.cpp
     tests/test_auto_refresh.cpp
     tests/test_index_serializer.cpp
+    tests/test_stop_words_filter.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core

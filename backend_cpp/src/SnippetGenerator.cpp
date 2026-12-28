@@ -1,6 +1,7 @@
 #include "SnippetGenerator.hpp"
 #include "Utf8Utils.hpp"
 #include "parsers/TextFileParser.hpp"
+#include "parsers/StopWordsFilter.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -105,7 +106,7 @@ namespace {
         }
         Match match = findPhrase(lines, toLowerUtf8(query));
         if (!match.found) {
-            match = findAnyWord(lines, TextFileParser::tokenizeText(query));
+            match = findAnyWord(lines, StopWordsFilter::filterQuery(TextFileParser::tokenizeText(query)));
         }
         if (!match.found) {
             return {0, ""};
