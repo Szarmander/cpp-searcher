@@ -7,6 +7,7 @@
 #include "parsers/ParserFactory.hpp"
 #include "SnippetGenerator.hpp"
 #include "IndexSerializer.hpp"
+#include "parsers/StopWordsFilter.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -302,7 +303,7 @@ namespace searcher
                     }
 
                     std::unique_ptr<IFileParser> parser = createParser(*filePath);
-                    std::vector<std::string> words = parser->extractWords(*filePath);
+                    std::vector<std::string> words = StopWordsFilter::filter(parser->extractWords(*filePath));
 
                     if (words.empty()) {
                         continue;

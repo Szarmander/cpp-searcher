@@ -1,5 +1,6 @@
 #include "strategies/ContentSearchStrategy.hpp"
 #include "parsers/TextFileParser.hpp"
+#include "parsers/StopWordsFilter.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -13,7 +14,7 @@ namespace searcher
         : invertedIndex_(invertedIndex) {}
 
     std::vector<uint32_t> ContentSearchStrategy::search(const std::string &query) const {
-        const std::vector<std::string> words = TextFileParser::tokenizeText(query);
+        const std::vector<std::string> words = StopWordsFilter::filterQuery(TextFileParser::tokenizeText(query));
         if (words.empty()) {
             return {};
         }
