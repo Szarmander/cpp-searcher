@@ -213,6 +213,11 @@ namespace searcher
                             {
                                 it.disable_recursion_pending();
                             }
+                            else
+                            {
+                                std::lock_guard<std::mutex> lock(localMutex);
+                                outFilePaths.push_back(it->path().u8string());
+                            }
                             continue;
                         }
 
@@ -287,6 +292,17 @@ namespace searcher
                             if (shouldIgnoreDirectory(fileName))
                             {
                                 it.disable_recursion_pending();
+                            }
+                            else
+                            {
+                                std::error_code ecTime;
+                                FileStamp stamp;
+                                stamp.lastWrite = fs::last_write_time(it->path(), ecTime);
+                                stamp.fileSize = 0;
+                                if (!ecTime)
+                                {
+                                    snapshot[it->path().u8string()] = stamp;
+                                }
                             }
                             continue;
                         }

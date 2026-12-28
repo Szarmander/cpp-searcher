@@ -1,4 +1,5 @@
 #include "parsers/TextFileParser.hpp"
+#include "Utf8Utils.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -12,20 +13,13 @@ namespace searcher
 
     std::vector<std::string> TextFileParser::tokenizeText(const std::string &text)
     {
-        std::string normalized = text;
+        std::string normalized = toLowerUtf8(text);
         std::transform(normalized.begin(), normalized.end(), normalized.begin(),
                        [](unsigned char c)
                        {
-                           if (std::isalnum(c) || c >= 0x80 || c == '+' || c == '_')
+                           if (c >= 0x80 || std::isalnum(c) || c == '+' || c == '_')
                            {
-                               if (c >= 0x80)
-                               {
-                                   return static_cast<char>(c);
-                               }
-                               if (std::isalnum(c) || c == '+' || c == '_')
-                               {
-                                   return static_cast<char>(std::tolower(c));
-                               }
+                               return static_cast<char>(c);
                            }
                            return ' ';
                        });

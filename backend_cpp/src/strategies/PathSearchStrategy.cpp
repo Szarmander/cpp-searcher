@@ -1,4 +1,5 @@
 #include "strategies/PathSearchStrategy.hpp"
+#include "Utf8Utils.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -10,9 +11,7 @@ PathSearchStrategy::PathSearchStrategy(const std::vector<std::string>& filePaths
     : filePaths_(filePaths) {}
 
 std::string PathSearchStrategy::toLower(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
+    return toLowerUtf8(text);
 }
 
 std::vector<uint32_t> PathSearchStrategy::search(const std::string &query) const {

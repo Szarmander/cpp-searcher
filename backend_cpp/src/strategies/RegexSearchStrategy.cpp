@@ -1,4 +1,5 @@
 #include "strategies/RegexSearchStrategy.hpp"
+#include "Utf8Utils.hpp"
 
 #include <regex>
 #include <iostream>
@@ -14,13 +15,14 @@ std::vector<uint32_t> RegexSearchStrategy::search(const std::string &query) cons
         return {};
     }
     try{
-        std::regex r(query,std::regex::icase);
+        const std::string normalizedQuery = normalizePolishNfc(query);
+        std::regex r(normalizedQuery, std::regex::icase);
         std::vector<uint32_t> matches;
-        for (uint32_t i=0;i<filePaths_.size();++i){
-            if (std::regex_search(filePaths_[i],r)){
+        for (uint32_t i = 0; i < filePaths_.size(); i++) {
+            const std::string normalizedPath = normalizePolishNfc(filePaths_[i]);
+            if (std::regex_search(normalizedPath, r)) {
                 matches.push_back(i);
             }
-
         }
         return matches;
     } catch(const std::regex_error& e) {
