@@ -53,7 +53,8 @@ public class SystemFileOpener {
         runAsync(() -> {
             try {
                 if (os.contains("win")) {
-                    new ProcessBuilder("explorer.exe", "/select," + file.getAbsolutePath()).start();
+                    String normalizedPath = file.toPath().toAbsolutePath().normalize().toString();
+                    new ProcessBuilder("explorer.exe", "/select,", normalizedPath).start();
                 } else if (os.contains("mac")) {
                     new ProcessBuilder("open", "-R", file.getAbsolutePath()).start();
                 } else {
