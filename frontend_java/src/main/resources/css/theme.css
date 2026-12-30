@@ -189,3 +189,11 @@
     -fx-padding: 0;
     -fx-pref-height: 0;
 }
+
+.card-action-icon {
+    -fx-fill: #AEAEB2;
+}
+
+.card-action-btn:hover .card-action-icon {
+    -fx-fill: #F5F5F7;
+}
