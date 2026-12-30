@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ScrollPane?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.searcher.ui.FoldersController"
+      fx:id="rootWrapper"
+      spacing="12"
+      styleClass="floating-window-wrapper">
+
+    <!-- Main Folder Management Floating Card -->
+    <VBox spacing="14" VBox.vgrow="ALWAYS" styleClass="folders-card">
+        <!-- Header -->
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <StackPane fx:id="headerIconHolder"/>
+            <Label text="Manage folders" styleClass="folders-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="closeButton" onAction="#onClose" styleClass="window-ctrl-btn"/>
+        </HBox>
+
+        <!-- Add folder button -->
+        <HBox alignment="CENTER_RIGHT">
+            <Button fx:id="addFolderButton"
+                    text="+ Add folder"
+                    onAction="#onAddFolder"
+                    styleClass="action-pill-button"/>
+        </HBox>
+
+        <!-- List of indexed folders -->
+        <ScrollPane fitToWidth="true"
+                    hbarPolicy="NEVER"
+                    VBox.vgrow="ALWAYS"
+                    styleClass="folders-list-scroll">
+            <VBox fx:id="foldersListContainer" spacing="8" styleClass="folders-list-container"/>
+        </ScrollPane>
+    </VBox>
+
+</VBox>

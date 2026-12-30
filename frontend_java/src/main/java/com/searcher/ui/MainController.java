@@ -1,33 +1,50 @@
 package com.searcher.ui;
 
 import com.searcher.config.ConfigManager;
+import com.searcher.model.ResultFilterManager;
 import com.searcher.model.SearchMode;
 import com.searcher.model.SearchResult;
 import com.searcher.model.ServerResponse;
 import com.searcher.network.EngineUnavailableException;
 import com.searcher.network.TcpClient;
+import com.searcher.renderer.ResultCard;
+import com.searcher.renderer.ResultCardFactory;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.stage.DirectoryChooser;
+import javafx.stage.*;
 import javafx.util.Duration;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class MainController {
+    @FXML
+    private VBox rootWrapper;
+    @FXML
+    private Button minimizeButton;
+    @FXML
+    private Button closeButton;
+
+    @FXML
+    private StackPane searchIconHolder;
     @FXML
     private TextField searchField;
     @FXML
@@ -45,33 +62,39 @@ public class MainController {
     private ToggleButton contentToggle;
     @FXML
     private ToggleButton regexToggle;
-
     @FXML
-    private Button addFolderButton;
+    private Button manageFoldersButton;
     @FXML
     private Button reindexButton;
-    @FXML
-    private FlowPane foldersPane;
 
+    @FXML
+    private FlowPane filterBar;
+    @FXML
+    private VBox resultsPanel;
     @FXML
     private ScrollPane resultsScrollPane;
     @FXML
     private VBox resultsContainer;
     @FXML
     private Label emptyStateLabel;
+    @FXML
+    private Label metaLabel;
 
     @FXML
     private Circle statusDot;
     @FXML
     private Label statusLabel;
     @FXML
-    private Label metaLabel;
-    @FXML
     private Button reconnectButton;
 
+    private static final double COLLAPSED_HEIGHT = 250;
+    private static final double EXPANDED_HEIGHT = 600;
+
+    private Stage stage;
     private ConfigManager configManager;
     private TcpClient tcpClient;
 
+    private final ResultFilterManager filterManager = new ResultFilterManager();
     // Single-thread daemon executor for Tcp connection
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "searcher-worker");
@@ -83,9 +106,21 @@ public class MainController {
     // searchSeq guarantees stale responses never overwrite newer ones
     private final AtomicLong searchSeq = new AtomicLong(0);
 
+    private String lastQuery = "";
+    private SearchMode lastMode = SearchMode.BOTH;
+    private long lastElapsedMs = 0;
+
     // initialize() runs after FXMLLoader injects the @FXML fields
     @FXML
     public void initialize() {
+        minimizeButton.setGraphic(IconFactory.minimizeIcon());
+        closeButton.setGraphic(IconFactory.closeIcon());
+        searchIconHolder.getChildren().add(IconFactory.searchIcon(1.1));
+        clearButton.setGraphic(IconFactory.closeIcon());
+        manageFoldersButton.setGraphic(IconFactory.folderIcon());
+        reindexButton.setGraphic(IconFactory.refreshIcon());
+        reconnectButton.setGraphic(IconFactory.refreshIcon());
+
         bothToggle.setUserData(SearchMode.BOTH);
         pathToggle.setUserData(SearchMode.PATH);
         contentToggle.setUserData(SearchMode.CONTENT);
@@ -99,7 +134,11 @@ public class MainController {
 
             if (!hasText) {
                 cancelCurrentSearch();
-                showEmptyState("Type to search indexed files...");
+                filterManager.setResults(List.of());
+                filterManager.clearFilters();
+                setVisibleManaged(filterBar, false);
+                setResultsPanelVisible(false);
+                resultsContainer.getChildren().clear();
                 metaLabel.setText("");
                 return;
             }
@@ -139,12 +178,13 @@ public class MainController {
     }
 
     // initDependencies is called by SearcherApp after loading
-    public void initDependencies(ConfigManager configManager, TcpClient tcpClient) {
+    public void initDependencies(Stage stage, ConfigManager configManager, TcpClient tcpClient) {
+        this.stage = stage;
         this.configManager = configManager;
         this.tcpClient = tcpClient;
 
+        WindowDragHelper.makeDraggable(rootWrapper, stage);
         selectModeToggle(configManager.getDefaultMode());
-        refreshFolderChips();
         checkEngineStatus();
         Platform.runLater(() -> searchField.requestFocus());
     }
@@ -190,9 +230,15 @@ public class MainController {
                 return;
             }
 
-            long elapsedMs = (System.nanoTime() - startNs) / 1_000_000;
+            lastQuery = query;
+            lastMode = mode;
+            lastElapsedMs = (System.nanoTime() - startNs) / 1_000_000;
+
             updateEngineState(response.getEngineState(), null, null);
-            renderResults(response.getResults(), elapsedMs);
+            filterManager.clearFilters();
+            filterManager.setResults(response.getResults());
+            refreshFilterChips();
+            renderFilteredCards();
         });
 
         task.setOnFailed(e -> {
@@ -232,11 +278,11 @@ public class MainController {
         executor.submit(task);
     }
 
-    private void startIndexing() {
+    public void startIndexing() {
         List<String> paths = configManager.getPaths();
         if (paths.isEmpty()) return;
 
-        setIndexingControlsDisabled(true);
+        reindexButton.setDisable(true);
         setLoading(true);
         updateEngineState("INDEXING", null, "Indexing " + paths.size() + " folder(s)...");
 
@@ -248,7 +294,7 @@ public class MainController {
         };
 
         task.setOnSucceeded(e -> {
-            setIndexingControlsDisabled(false);
+            reindexButton.setDisable(false);
             setLoading(false);
             ServerResponse<Void> resp = task.getValue();
 
@@ -264,7 +310,7 @@ public class MainController {
         });
 
         task.setOnFailed(e -> {
-            setIndexingControlsDisabled(false);
+            reindexButton.setDisable(false);
             setLoading(false);
             handleNetworkError(task.getException());
         });
@@ -297,18 +343,14 @@ public class MainController {
         setVisibleManaged(loadingSpinner, loading);
     }
 
-    private void setIndexingControlsDisabled(boolean disabled) {
-        addFolderButton.setDisable(disabled);
-        reindexButton.setDisable(disabled);
-    }
-
     private void updateEngineState(String engineState, Integer indexedFiles, String customMessage) {
         statusDot.getStyleClass().removeAll("status-ready", "status-indexing", "status-idle", "status-error");
         String state = (engineState == null) ? "IDLE" : engineState.toUpperCase();
 
+        String currentDotStyleClass;
         switch (state) {
             case "READY" -> {
-                statusDot.getStyleClass().add("status-ready");
+                currentDotStyleClass = "status-ready";
                 if (customMessage != null) {
                     statusLabel.setText(customMessage);
                 } else if (indexedFiles != null) {
@@ -318,78 +360,20 @@ public class MainController {
                 }
             }
             case "INDEXING" -> {
-                statusDot.getStyleClass().add("status-indexing");
+                currentDotStyleClass = "status-indexing";
                 statusLabel.setText(customMessage != null ? customMessage : "Indexing...");
             }
             case "ERROR_STATE", "OFFLINE" -> {
-                statusDot.getStyleClass().add("status-error");
+                currentDotStyleClass = "status-error";
                 statusLabel.setText(customMessage != null ? customMessage : "Engine unavailable");
             }
             default -> {
-                statusDot.getStyleClass().add("status-idle");
+                currentDotStyleClass = "status-idle";
                 statusLabel.setText(customMessage != null ? customMessage : "Idle");
             }
         }
-    }
 
-    private void refreshFolderChips() {
-        foldersPane.getChildren().clear();
-        List<String> paths = configManager.getPaths();
-        setVisibleManaged(foldersPane, !paths.isEmpty());
-
-        for (String path : paths) {
-            Path p = Path.of(path);
-            String shortName = (p.getFileName() != null) ? p.getFileName().toString() : path;
-
-            Label nameLabel = new Label(shortName);
-            Tooltip.install(nameLabel, new Tooltip(path));
-
-            Button removeBtn = new Button("✕");
-            removeBtn.getStyleClass().add("chip-remove");
-            removeBtn.setOnAction(e -> {
-                configManager.removePath(path);
-                saveConfigQuietly();
-                refreshFolderChips();
-            });
-
-            HBox chip = new HBox(nameLabel, removeBtn);
-            chip.getStyleClass().add("folder-chip");
-            foldersPane.getChildren().add(chip);
-        }
-    }
-
-    // Temporary rows, will be replaced by polymorphic cards
-    private void renderResults(List<SearchResult> results, long elapsedMs) {
-        resultsContainer.getChildren().clear();
-
-        if (results == null || results.isEmpty()) {
-            showEmptyState("No matches found.");
-            metaLabel.setText("0 results • " + elapsedMs + " ms");
-            return;
-        }
-
-        metaLabel.setText(results.size() + " result(s) • " + elapsedMs + " ms");
-
-        for (SearchResult item : results) {
-            Path p = Path.of(item.getFile());
-            String fileName = (p.getFileName() != null) ? p.getFileName().toString() : item.getFile();
-
-            Label title = new Label(fileName + "  [" + item.getMatchType() + "]");
-            title.getStyleClass().add("result-title");
-
-            Label pathLabel = new Label(item.getFile());
-            pathLabel.getStyleClass().add("result-subtitle");
-
-            VBox row = new VBox(title, pathLabel);
-            if (item.getPreview() != null && !item.getPreview().isBlank()) {
-                Label preview = new Label("Line " + item.getLine() + ": " + item.getPreview());
-                preview.getStyleClass().add("result-subtitle");
-                row.getChildren().add(preview);
-            }
-
-            row.getStyleClass().add("result-row");
-            resultsContainer.getChildren().add(row);
-        }
+        statusDot.getStyleClass().add(currentDotStyleClass);
     }
 
     private void handleNetworkError(Throwable error) {
@@ -407,23 +391,9 @@ public class MainController {
     }
 
     @FXML
-    private void onAddFolder() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle("Select folder to index");
-        File selected = chooser.showDialog(searchField.getScene().getWindow());
-
-        if (selected != null) {
-            configManager.addPath(selected.getAbsolutePath());
-            saveConfigQuietly();
-            refreshFolderChips();
-            startIndexing();
-        }
-    }
-
-    @FXML
     private void onReindex() {
         if (configManager.getPaths().isEmpty()) {
-            onAddFolder();
+            openFolderManager();
             return;
         }
         startIndexing();
@@ -449,5 +419,132 @@ public class MainController {
 
         if (tcpClient != null) tcpClient.close();
         if (configManager != null) saveConfigQuietly();
+    }
+
+    @FXML
+    private void onMinimize() {
+        if (stage != null) {
+            stage.setIconified(true);
+        }
+    }
+
+    @FXML
+    private void onClose() {
+        if (stage != null) {
+            stage.close();
+        }
+    }
+
+    @FXML
+    private void onManageFolders() {
+        openFolderManager();
+    }
+
+    public void openFolderManager() {
+        try {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(getClass().getResource("/fxml/folders-view.fxml")));
+            Parent root = loader.load();
+
+            Stage folderStage = new Stage(StageStyle.TRANSPARENT);
+            folderStage.initOwner(stage);
+            folderStage.initModality(Modality.APPLICATION_MODAL);
+
+            Scene scene = new Scene(root, 520, 400);
+            scene.setFill(Color.TRANSPARENT);
+            scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/css/theme.css")).toExternalForm());
+
+            FoldersController controller = loader.getController();
+            controller.init(
+                    folderStage,
+                    configManager,
+                    this::startIndexing
+            );
+
+            double folderWidth = 520;
+            double folderHeight = 400;
+            Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
+
+            double targetX = stage.getX() + stage.getWidth() - 24;
+            double targetY = stage.getY() + 36;
+
+            if (targetX + folderWidth > screenBounds.getMaxX()) {
+                targetX = Math.max(screenBounds.getMinX(), stage.getX() - folderWidth + 24);
+            }
+            if (targetY + folderHeight > screenBounds.getMaxY()) {
+                targetY = Math.max(screenBounds.getMinY(), screenBounds.getMaxY() - folderHeight);
+            }
+
+            folderStage.setX(targetX);
+            folderStage.setY(targetY);
+            folderStage.setScene(scene);
+            folderStage.showAndWait();
+        } catch (IOException e) {
+            System.err.println("[MainController] Failed to open Folder Manager: " + e.getMessage());
+        }
+    }
+
+    private void refreshFilterChips() {
+        filterBar.getChildren().clear();
+        List<String> extensions = filterManager.getAvailableExtensions();
+        boolean showFilters = extensions.size() > 1;
+        setVisibleManaged(filterBar, showFilters);
+        if (!showFilters) return;
+
+        for (String ext : extensions) {
+            Button chip = new Button(ext);
+            chip.getStyleClass().add("filter-chip");
+            if (filterManager.getAllowedExtensions().contains(ext)) {
+                chip.getStyleClass().add("filter-chip-active");
+            }
+            chip.setOnAction(e -> {
+                filterManager.toggleExtensionFilter(ext);
+                refreshFilterChips();
+                renderFilteredCards();
+            });
+            filterBar.getChildren().add(chip);
+        }
+
+        if (filterManager.hasActiveFilters()) {
+            Button clear = new Button("Clear filters");
+            clear.getStyleClass().add("filter-clear-btn");
+            clear.setOnAction(e -> {
+                filterManager.clearFilters();
+                refreshFilterChips();
+                renderFilteredCards();
+            });
+            filterBar.getChildren().add(clear);
+        }
+    }
+
+    private void renderFilteredCards() {
+        setResultsPanelVisible(true);
+        resultsContainer.getChildren().clear();
+        List<SearchResult> filtered = filterManager.getFilteredResults();
+
+        if (filtered.isEmpty()) {
+            showEmptyState(filterManager.hasActiveFilters() ? "No results match active filters." : "No matches found.");
+            metaLabel.setText("0 results · " + lastElapsedMs + " ms");
+            return;
+        }
+
+        List<ResultCard> cards = new ArrayList<>();
+        for (SearchResult item : filtered) {
+            cards.add(ResultCardFactory.create(item, lastQuery, lastMode));
+        }
+
+        for (ResultCard card : cards) {
+            resultsContainer.getChildren().add(card.asNode());
+        }
+
+        int total = filterManager.getAllResults().size();
+        String countText = (filtered.size() == total) ? filtered.size() + " result(s)" : filtered.size() + " of " + total + " result(s)";
+        metaLabel.setText(countText + " · " + lastElapsedMs + " ms");
+    }
+
+    private void setResultsPanelVisible(boolean visible) {
+        setVisibleManaged(resultsPanel, visible);
+        if (stage != null) {
+            stage.setHeight(visible ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT);
+        }
     }
 }

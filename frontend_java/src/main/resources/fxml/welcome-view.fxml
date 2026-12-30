@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.StackPane?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<StackPane xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.searcher.ui.WelcomeController"
+           fx:id="rootWrapper"
+           styleClass="floating-window-wrapper">
+
+    <VBox alignment="TOP_CENTER" spacing="18" styleClass="welcome-card">
+        <HBox alignment="CENTER_RIGHT">
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="closeButton" onAction="#onClose" styleClass="window-ctrl-btn"/>
+        </HBox>
+
+        <!-- Magnifying glass icon + title -->
+        <StackPane fx:id="heroIconHolder" styleClass="welcome-hero-icon"/>
+        <Label text="Welcome to Searcher" styleClass="welcome-title"/>
+
+        <!-- Mode cards -->
+        <HBox spacing="14" alignment="CENTER" VBox.vgrow="ALWAYS">
+            <!-- Default mode card -->
+            <VBox fx:id="defaultModeCard"
+                  spacing="10"
+                  HBox.hgrow="ALWAYS"
+                  maxWidth="Infinity"
+                  onMouseClicked="#onSelectDefaultMode"
+                  styleClass="mode-card,mode-card-selected">
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <StackPane fx:id="defaultIconHolder"/>
+                    <Label text="Default mode" styleClass="mode-card-title"/>
+                </HBox>
+                <Label text="Index files in your main user folders:" wrapText="true" styleClass="mode-card-desc"/>
+                <VBox fx:id="defaultFoldersList" spacing="4" styleClass="mode-card-bullets"/>
+            </VBox>
+
+            <!-- Advanced mode card -->
+            <VBox fx:id="advancedModeCard"
+                  spacing="10"
+                  HBox.hgrow="ALWAYS"
+                  maxWidth="Infinity"
+                  onMouseClicked="#onSelectAdvancedMode"
+                  styleClass="mode-card">
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <StackPane fx:id="advancedIconHolder"/>
+                    <Label text="Advanced mode" styleClass="mode-card-title"/>
+                </HBox>
+                <Label text="Pick which folders should be indexed." wrapText="true" styleClass="mode-card-desc"/>
+            </VBox>
+        </HBox>
+
+        <Label text="You can change the choice of indexed folders later." styleClass="welcome-hint"/>
+
+        <Button fx:id="continueButton"
+                text="Continue &gt;"
+                onAction="#onContinue"
+                styleClass="primary-pill-button"/>
+
+    </VBox>
+
+</StackPane>

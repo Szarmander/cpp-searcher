@@ -22,6 +22,7 @@ public class ConfigManager {
     private static final String KEY_PORT = "server.port";
     private static final String KEY_MODE = "search.defaultMode";
     private static final String KEY_PATHS = "index.paths";
+    private static final String KEY_ONBOARDING = "app.onboardingCompleted";
     private static final String PATH_SEPARATOR = "|";
 
     private final Path configPath;
@@ -29,6 +30,7 @@ public class ConfigManager {
     private int port;
     private SearchMode defaultMode;
     private final Set<String> paths;
+    private boolean onboardingCompleted;
 
     public ConfigManager() {
         this(Path.of("config.properties"));
@@ -40,6 +42,7 @@ public class ConfigManager {
         this.port = DEFAULT_PORT;
         this.defaultMode = DEFAULT_MODE;
         this.paths = new LinkedHashSet<>();
+        this.onboardingCompleted = false;
     }
 
     // Loading server configuration from the file at configPath
@@ -83,6 +86,8 @@ public class ConfigManager {
                 }
             }
         }
+
+        this.onboardingCompleted = Boolean.parseBoolean(props.getProperty(KEY_ONBOARDING, "false").trim());
     }
 
     // Saving the configuration to the file at configPath
@@ -92,6 +97,7 @@ public class ConfigManager {
         props.setProperty(KEY_PORT, String.valueOf(this.port));
         props.setProperty(KEY_MODE, this.defaultMode.name());
         props.setProperty(KEY_PATHS, String.join(PATH_SEPARATOR, this.paths));
+        props.setProperty(KEY_ONBOARDING, String.valueOf(this.onboardingCompleted));
 
         // If the config file does not have a parent directory, we create it
         if (configPath.getParent() != null) {
@@ -153,5 +159,13 @@ public class ConfigManager {
                 addPath(entry);
             }
         }
+    }
+
+    public boolean isOnboardingCompleted() {
+        return this.onboardingCompleted;
+    }
+
+    public void setOnboardingCompleted(boolean onboardingCompleted) {
+        this.onboardingCompleted = onboardingCompleted;
     }
 }
