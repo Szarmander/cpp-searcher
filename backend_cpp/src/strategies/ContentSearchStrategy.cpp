@@ -1,6 +1,7 @@
 #include "strategies/ContentSearchStrategy.hpp"
 #include "parsers/TextFileParser.hpp"
 #include "parsers/StopWordsFilter.hpp"
+#include "FuzzyMatcher.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -23,12 +24,23 @@ namespace searcher
         bool isFirstWord = true;
 
         for(const auto &word : words) {
+            std::vector<uint32_t> currentIds;
             auto it = invertedIndex_.find(word);
-            if (it == invertedIndex_.end()) {
+            if (it != invertedIndex_.end()) {
+                currentIds = it->second;
+            }
+            else {
+                // the word is not in the index, so it may be a typo: use the files of similar words
+                for (const auto &[indexedWord, ids] : invertedIndex_) {
+                    if (FuzzyMatcher::isSimilar(word, indexedWord)) {
+                        currentIds.insert(currentIds.end(), ids.begin(), ids.end());
+                    }
+                }
+            }
+            if (currentIds.empty()) {
                 return {};
             }
 
-            std::vector<uint32_t> currentIds = it->second;
             std::sort(currentIds.begin(), currentIds.end());
             currentIds.erase(std::unique(currentIds.begin(), currentIds.end()), currentIds.end());
 

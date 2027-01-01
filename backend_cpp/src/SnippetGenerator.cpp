@@ -2,6 +2,7 @@
 #include "Utf8Utils.hpp"
 #include "parsers/TextFileParser.hpp"
 #include "parsers/StopWordsFilter.hpp"
+#include "FuzzyMatcher.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -59,6 +60,20 @@ namespace {
         }
         return {};
     }
+    // First line containing a word similar to any of the typed words (for typos)
+    Match findSimilarWord(const std::vector<std::string> &lines, const std::vector<std::string> &words) {
+        for (size_t i = 0; i < lines.size(); ++i) {
+            for (const std::string &lineWord : TextFileParser::tokenizeText(lines[i])) {
+                for (const std::string &word : words) {
+                    if (FuzzyMatcher::isSimilar(word, lineWord)) {
+                        return {true, i, findWholeWord(toLowerUtf8(lines[i]), lineWord)};
+                    }
+                }
+            }
+        }
+        return {};
+    }
+
     std::string cutLine(const std::string &line, size_t pos) {
         size_t start = pos > kBefore ? pos - kBefore : 0;
         size_t end = std::min(start + kWindow, line.size());
@@ -106,7 +121,11 @@ namespace {
         }
         Match match = findPhrase(lines, toLowerUtf8(query));
         if (!match.found) {
-            match = findAnyWord(lines, StopWordsFilter::filterQuery(TextFileParser::tokenizeText(query)));
+            const std::vector<std::string> words = StopWordsFilter::filterQuery(TextFileParser::tokenizeText(query));
+            match = findAnyWord(lines, words);
+            if (!match.found) {
+                match = findSimilarWord(lines, words);
+            }
         }
         if (!match.found) {
             return {0, ""};
