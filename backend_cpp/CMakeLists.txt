@@ -119,6 +119,9 @@ add_executable(searcher_tests
     tests/test_index_serializer.cpp
     tests/test_stop_words_filter.cpp
     tests/test_fuzzy_matcher.cpp
+    tests/test_types.cpp
+    tests/test_path_strategy.cpp
+    tests/test_thread_safe_queue.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core
