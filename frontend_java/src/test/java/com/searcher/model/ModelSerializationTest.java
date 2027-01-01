@@ -3,12 +3,12 @@ package com.searcher.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Type;
 import java.util.List;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import com.google.gson.Gson;
@@ -34,15 +34,27 @@ public class ModelSerializationTest {
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void serializesSearchRequestStatus() {
-        // TBD
+        SearchRequest searchRequest = SearchRequest.status();
+
+        String json = gson.toJson(searchRequest);
+
+        assertTrue(json.contains("\"action\":\"status\""));
+        assertFalse(json.contains("\"query\""));
+        assertFalse(json.contains("\"mode\""));
+        assertFalse(json.contains("\"paths\""));
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void serializesSearchRequestIndex() {
-        // TBD
+        SearchRequest searchRequest = SearchRequest.index(List.of("C:/docs", "/Users/jan/notes"));
+
+        String json = gson.toJson(searchRequest);
+
+        assertTrue(json.contains("\"action\":\"index\""));
+        assertTrue(json.contains("\"paths\":[\"C:/docs\",\"/Users/jan/notes\"]"));
+        assertFalse(json.contains("\"query\""));
+        assertFalse(json.contains("\"mode\""));
     }
 
     @Test
@@ -83,9 +95,22 @@ public class ModelSerializationTest {
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void deserializesErrorServerResponse() {
-        // TBD
+        String json = """
+                {
+                  "status": "error",
+                  "message": "Missing 'paths' or 'path' field"
+                }
+                """;
+
+        Type responseType = new TypeToken<ServerResponse<List<SearchResult>>>(){}.getType();
+        ServerResponse<List<SearchResult>> response = gson.fromJson(json, responseType);
+
+        assertNotNull(response);
+        assertFalse(response.isOk());
+        assertEquals("error", response.getStatus());
+        assertEquals("Missing 'paths' or 'path' field", response.getMessage());
+        assertNull(response.getResults());
     }
 
     @Test
@@ -98,20 +123,23 @@ public class ModelSerializationTest {
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void setsSearchModeFromStringContent() {
-        // TBD
+        SearchMode searchMode = SearchMode.fromString(" cOnTeNt ");
+
+        assertEquals(SearchMode.CONTENT, searchMode);
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void setsSearchModeFromStringRegex() {
-        // TBD
+        SearchMode searchMode = SearchMode.fromString("  ReGeX ");
+
+        assertEquals(SearchMode.REGEX, searchMode);
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void setsSearchModeFromStringInvalidInput() {
-        // TBD
+        assertEquals(SearchMode.BOTH, SearchMode.fromString("abc"));
+        assertEquals(SearchMode.BOTH, SearchMode.fromString(""));
+        assertEquals(SearchMode.BOTH, SearchMode.fromString(null));
     }
 }
