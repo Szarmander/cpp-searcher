@@ -72,6 +72,7 @@ add_library(searcher_core STATIC
     src/IndexSerializer.cpp
     src/Utf8Utils.cpp
     src/parsers/StopWordsFilter.cpp
+    src/FuzzyMatcher.cpp
 )
 
 target_include_directories(searcher_core PUBLIC
@@ -117,6 +118,7 @@ add_executable(searcher_tests
     tests/test_auto_refresh.cpp
     tests/test_index_serializer.cpp
     tests/test_stop_words_filter.cpp
+    tests/test_fuzzy_matcher.cpp
 )
 target_link_libraries(searcher_tests PRIVATE
     searcher_core

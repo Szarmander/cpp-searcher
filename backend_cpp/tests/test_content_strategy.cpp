@@ -45,3 +45,19 @@ TEST(ContentSearchStrategyTest, IgnoresStopWordsInQuery)
 
     EXPECT_EQ(strategy.search("ala i kot"), (std::vector<uint32_t>{1}));
 }
+
+TEST(ContentSearchStrategyTest, FindsSimilarWordsOnlyWhenExactWordIsMissing)
+{
+    std::unordered_map<std::string, std::vector<uint32_t>> index = {
+        {"pies", {0, 2}},
+        {"piec", {1, 2}},
+        {"java", {2}},
+        {"kot", {3}}
+    };
+    ContentSearchStrategy strategy(index);
+
+    EXPECT_EQ(strategy.search("pies"), (std::vector<uint32_t>{0, 2}));
+    EXPECT_EQ(strategy.search("piez"), (std::vector<uint32_t>{0, 1, 2}));
+    EXPECT_EQ(strategy.search("java piez"), (std::vector<uint32_t>{2}));
+    EXPECT_TRUE(strategy.search("kod").empty());
+}

@@ -72,6 +72,9 @@ const std::vector<Case> cases = {
     {"polish_cut.txt",     std::string(99, 'a') + "ó" + "zzz",         "aaa",       1,
         std::string(99, 'a') + "ó" + "..."},
     {"stop_word_skipped.txt", "pies i kura\nx\nkot\n", "ala i kot", 3, "x\nkot"},
+    // --- typos ---
+    {"typo.txt", "ala\nmam psa\nDuży Pies tu\nkoniec\n", "piez", 3, "mam psa\nDuży Pies tu\nkoniec"},
+    {"exact_beats_typo.txt", "piec\nx\npies\n", "pies", 3, "x\npies"},
 
 };
 class TempTestDir
