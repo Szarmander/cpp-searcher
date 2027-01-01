@@ -1,12 +1,14 @@
 package com.searcher.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,46 +33,75 @@ public class ConfigManagerTest {
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void savesAndReloadsConfiguration(@TempDir Path tempDir) throws IOException {
-        // TBD
-        // Set custom host, port, SearchMode.REGEX, and both Windows & macOS-style paths ("C:\\Users\\docs", "/Users/jan/notes"), 
-        // call save(), create a new ConfigManager on the same configFile, call load(), 
-        // and assert all fields + path order match.
+        Path configFile = tempDir.resolve("config.properties");
+        ConfigManager saved = new ConfigManager(configFile);
+        saved.setHost("192.168.1.10");
+        saved.setPort(9090);
+        saved.setDefaultMode(SearchMode.REGEX);
+        saved.addPath("C:\\Users\\docs");
+        saved.addPath("/Users/jan/notes");
+
+        saved.save();
+        ConfigManager loaded = new ConfigManager(configFile);
+        loaded.load();
+
+        assertEquals("192.168.1.10", loaded.getHost());
+        assertEquals(9090, loaded.getPort());
+        assertEquals(SearchMode.REGEX, loaded.getDefaultMode());
+        assertEquals(List.of("C:\\Users\\docs", "/Users/jan/notes"), loaded.getPaths());
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void deduplicatesAndPreservesOrderOfPaths() {
-        // TBD
-        // Add "C:/docs", "/tmp/notes", and "  C:/docs  " (duplicate with spaces), verify getPaths() equals List.of("C:/docs", "/tmp/notes").
+        ConfigManager config = new ConfigManager();
+
+        config.addPath("C:/docs");
+        config.addPath("/tmp/notes");
+        config.addPath("  C:/docs  ");
+
+        assertEquals(List.of("C:/docs", "/tmp/notes"), config.getPaths());
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void removesPathCorrectly() {
-        // TBD
-        // Add two paths, call removePath(...) on one, verify only the remaining path is in getPaths().
+        ConfigManager config = new ConfigManager();
+        config.addPath("C:/docs");
+        config.addPath("/tmp/notes");
+
+        config.removePath("C:/docs");
+
+        assertEquals(List.of("/tmp/notes"), config.getPaths());
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void fallsBackToDefaultPortOnMalformedFile(@TempDir Path tempDir) throws IOException {
-        // TBD
-        // Write "server.port=invalid\n" (via Files.writeString(configFile, ...)), call load(), assert getPort() falls back to 8080.
+        Path configFile = tempDir.resolve("config.properties");
+        Files.writeString(configFile, "server.port=invalid\n");
+        ConfigManager config = new ConfigManager(configFile);
+        config.setPort(9090);
+
+        config.load();
+
+        assertEquals(8080, config.getPort());
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void throwsExceptionOnInvalidPort() {
-        // TBD
-        // Use assertThrows(IllegalArgumentException.class, () -> config.setPort(0)) and same for 70000.
+        ConfigManager config = new ConfigManager();
+
+        assertThrows(IllegalArgumentException.class, () -> config.setPort(0));
+        assertThrows(IllegalArgumentException.class, () -> config.setPort(70000));
+        assertEquals(8080, config.getPort());
     }
 
     @Test
-    @Disabled("TBD") // Remove after implementing
     void fallsBackToDefaultModeWhenSetToNull() {
-        // TBD
-        // Call setDefaultMode(SearchMode.REGEX), then setDefaultMode(null), assert getDefaultMode() is SearchMode.BOTH.
+        ConfigManager config = new ConfigManager();
+        config.setDefaultMode(SearchMode.REGEX);
+
+        config.setDefaultMode(null);
+
+        assertEquals(SearchMode.BOTH, config.getDefaultMode());
     }
 }
